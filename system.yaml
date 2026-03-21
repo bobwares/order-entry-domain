@@ -1,0 +1,129 @@
+# App: order-entry-domain
+# File: system.yaml
+# Version: 0.1.0
+# Turns: 19
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-21T20:10:08Z
+# Description: System manifest for the Order Entry System DSL
+# Log:
+# 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+
+kind: System
+apiVersion: app-dsl/v1
+metadata:
+  name: order-entry-system
+  description: >
+    Order entry system centered on orders, which orchestrates customer context,
+    product selection, inventory validation, shipping decisions, payment controls,
+    and cross-cutting non-functional standards.
+  version: 0.1.0
+  created: 2026-03-21
+  status: draft
+
+spec:
+  boundedContexts:
+    - name: customer-profile
+      description: Customer identity, sold-to/ship-to/bill-to relationships, status, contacts, credit and tax profile
+      path: domains/customer-profile.yaml
+      dependencies:
+        - orders
+        - shipping
+        - payment
+
+    - name: products
+      description: Sellable catalog, SKU attributes, pricing inputs, commercial restrictions, search
+      path: domains/products.yaml
+      dependencies:
+        - orders
+        - inventory
+
+    - name: inventory
+      description: Availability, allocation visibility, backorder policy, fulfillment constraints
+      path: domains/inventory.yaml
+      dependencies:
+        - orders
+        - shipping
+
+    - name: orders
+      description: Drafting, validation, approvals, orchestration, audit trail, downstream submission
+      path: domains/orders.yaml
+      dependencies:
+        - customer-profile
+        - products
+        - inventory
+        - shipping
+        - payment
+
+    - name: shipping
+      description: Address validation, carrier/service selection, freight terms, shipment readiness, delivery commitments
+      path: domains/shipping.yaml
+      dependencies:
+        - customer-profile
+        - inventory
+        - orders
+
+    - name: payment
+      description: Payment terms, credit controls, billing context, holds, authorization policy
+      path: domains/payment.yaml
+      dependencies:
+        - customer-profile
+        - orders
+
+  webExperiences:
+    - name: landing-page
+      path: pages/landing-page.yaml
+      route: /
+      authenticated: false
+
+    - name: login
+      path: pages/login.yaml
+      route: /login
+      authenticated: false
+
+    - name: registration
+      path: pages/registration.yaml
+      route: /register
+      authenticated: false
+
+    - name: customer-profile
+      path: pages/customer-profile.yaml
+      route: /profile
+      authenticated: true
+
+    - name: products
+      path: pages/products.yaml
+      route: /products
+      authenticated: true
+
+    - name: orders
+      path: pages/orders.yaml
+      route: /orders
+      authenticated: true
+
+  nonFunctionalRequirements:
+    availability:
+      target: 99.9%
+      scope: monthly
+      supportWindow: business-hours
+
+    performance:
+      searchResponseTime: 2s
+      draftSaveTime: 1s
+      submissionValidationTime: 5s
+
+    security:
+      authentication: corporate-sso
+      authorization: role-based
+      encryption:
+        inTransit: true
+        atRest: true
+
+    observability:
+      logs: structured
+      metrics: enabled
+      traces: enabled
+      healthEndpoints: true
+
+    accessibility:
+      standard: WCAG-2.1-AA
+      keyboardNavigation: true

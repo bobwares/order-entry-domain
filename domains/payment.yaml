@@ -1,0 +1,619 @@
+# App: order-entry-domain
+# File: domains/payment.yaml
+# Version: 0.1.0
+# Turns: 19
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-21T20:10:08Z
+# Description: Payment bounded context DSL definition
+# Log:
+# 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+
+kind: BoundedContext
+apiVersion: app-dsl/v1
+metadata:
+  name: payment
+  description: >
+    Payment context providing payment terms, credit controls, billing context,
+    holds, and authorization policy for order entry.
+  status: draft
+
+spec:
+  aggregates:
+    - name: PaymentControl
+      root: true
+      description: >
+        Represents the payment and credit controls applied to an order
+        during the order entry process.
+
+      entities:
+        - name: PaymentControl
+          root: true
+          fields:
+            - name: id
+              type: PaymentControlId
+              required: true
+            - name: orderId
+              type: OrderId
+              required: true
+            - name: customerId
+              type: CustomerId
+              required: true
+            - name: billToId
+              type: AddressId
+              required: true
+            - name: billingAccountId
+              type: BillingAccountId
+              required: false
+            - name: paymentTermsId
+              type: PaymentTermsId
+              required: true
+            - name: creditStatus
+              type: CreditStatus
+              required: true
+            - name: creditLimit
+              type: decimal
+              required: false
+            - name: creditExposure
+              type: decimal
+              required: false
+            - name: availableCredit
+              type: decimal
+              required: false
+              computed: true
+            - name: orderTotal
+              type: decimal
+              required: true
+            - name: holds
+              type: PaymentHold[]
+              required: false
+            - name: overrides
+              type: PaymentOverride[]
+              required: false
+            - name: status
+              type: PaymentControlStatus
+              required: true
+            - name: validatedAt
+              type: timestamp
+              required: false
+            - name: createdAt
+              type: timestamp
+              required: true
+            - name: updatedAt
+              type: timestamp
+              required: true
+
+        - name: PaymentTerms
+          root: false
+          fields:
+            - name: id
+              type: PaymentTermsId
+              required: true
+            - name: code
+              type: string
+              required: true
+              maxLength: 20
+            - name: description
+              type: string
+              required: true
+              maxLength: 100
+            - name: netDays
+              type: integer
+              required: true
+            - name: discountPercent
+              type: decimal
+              required: false
+            - name: discountDays
+              type: integer
+              required: false
+            - name: isActive
+              type: boolean
+              required: true
+            - name: requiresApproval
+              type: boolean
+              required: true
+            - name: effectiveFrom
+              type: date
+              required: true
+            - name: effectiveTo
+              type: date
+              required: false
+
+        - name: PaymentHold
+          root: false
+          fields:
+            - name: id
+              type: PaymentHoldId
+              required: true
+            - name: paymentControlId
+              type: PaymentControlId
+              required: true
+            - name: holdType
+              type: HoldType
+              required: true
+            - name: reason
+              type: string
+              required: true
+            - name: severity
+              type: HoldSeverity
+              required: true
+            - name: blocksRelease
+              type: boolean
+              required: true
+            - name: appliedAt
+              type: timestamp
+              required: true
+            - name: appliedBy
+              type: string
+              required: true
+            - name: releasedAt
+              type: timestamp
+              required: false
+            - name: releasedBy
+              type: UserId
+              required: false
+            - name: releaseNotes
+              type: string
+              required: false
+
+        - name: PaymentOverride
+          root: false
+          fields:
+            - name: id
+              type: PaymentOverrideId
+              required: true
+            - name: paymentControlId
+              type: PaymentControlId
+              required: true
+            - name: overrideType
+              type: OverrideType
+              required: true
+            - name: originalValue
+              type: string
+              required: true
+            - name: overrideValue
+              type: string
+              required: true
+            - name: reason
+              type: string
+              required: true
+            - name: approvedBy
+              type: UserId
+              required: true
+            - name: approvedAt
+              type: timestamp
+              required: true
+            - name: expiresAt
+              type: timestamp
+              required: false
+
+        - name: CreditCheck
+          root: false
+          fields:
+            - name: id
+              type: CreditCheckId
+              required: true
+            - name: paymentControlId
+              type: PaymentControlId
+              required: true
+            - name: checkType
+              type: CreditCheckType
+              required: true
+            - name: result
+              type: CreditCheckResult
+              required: true
+            - name: creditLimit
+              type: decimal
+              required: false
+            - name: currentExposure
+              type: decimal
+              required: false
+            - name: orderAmount
+              type: decimal
+              required: true
+            - name: checkedAt
+              type: timestamp
+              required: true
+            - name: source
+              type: string
+              required: true
+              description: ERP, credit bureau, internal
+
+      valueObjects:
+        - name: BillingContext
+          fields:
+            - name: billingAccountId
+              type: BillingAccountId
+              required: false
+            - name: billToAddress
+              type: PostalAddress
+              required: true
+            - name: legalEntityId
+              type: string
+              required: false
+            - name: taxExempt
+              type: boolean
+              required: true
+            - name: taxExemptionNumber
+              type: string
+              required: false
+
+        - name: PaymentValidationResult
+          fields:
+            - name: isValid
+              type: boolean
+              required: true
+            - name: creditPassed
+              type: boolean
+              required: true
+            - name: termsValid
+              type: boolean
+              required: true
+            - name: holdsPresent
+              type: boolean
+              required: true
+            - name: requiresApproval
+              type: boolean
+              required: true
+            - name: errors
+              type: PaymentValidationError[]
+              required: false
+            - name: warnings
+              type: PaymentValidationWarning[]
+              required: false
+
+        - name: PaymentValidationError
+          fields:
+            - name: code
+              type: string
+              required: true
+            - name: message
+              type: string
+              required: true
+            - name: field
+              type: string
+              required: false
+            - name: blocksSubmission
+              type: boolean
+              required: true
+
+        - name: PaymentValidationWarning
+          fields:
+            - name: code
+              type: string
+              required: true
+            - name: message
+              type: string
+              required: true
+
+      enums:
+        - name: CreditStatus
+          values:
+            - good-standing
+            - credit-hold
+            - over-limit
+            - new-customer
+            - cash-only
+            - suspended
+
+        - name: PaymentControlStatus
+          values:
+            - pending
+            - validated
+            - approved
+            - held
+            - released
+
+        - name: HoldType
+          values:
+            - credit-limit-exceeded
+            - past-due-balance
+            - new-customer-review
+            - fraud-review
+            - manual-hold
+            - payment-dispute
+
+        - name: HoldSeverity
+          values:
+            - soft
+            - hard
+
+        - name: OverrideType
+          values:
+            - credit-limit
+            - payment-terms
+            - hold-release
+            - discount
+
+        - name: CreditCheckType
+          values:
+            - real-time
+            - cached
+            - manual
+
+        - name: CreditCheckResult
+          values:
+            - approved
+            - declined
+            - review-required
+            - error
+
+      invariants:
+        - name: valid-billing-context
+          description: Payment control must have valid bill-to reference
+        - name: valid-terms
+          description: Payment terms must be active and applicable
+        - name: credit-within-limit
+          description: Order cannot exceed available credit without approval
+        - name: holds-documented
+          description: All holds must have documented reasons
+
+      behaviors:
+        - name: CreatePaymentControl
+          params:
+            - orderId: OrderId
+            - customerId: CustomerId
+            - billToId: AddressId
+            - paymentTermsId: PaymentTermsId
+            - orderTotal: decimal
+          raises:
+            - PaymentControlCreated
+
+        - name: ValidatePayment
+          description: Validates billing context and commercial terms
+          raises:
+            - PaymentValidated
+            - PaymentValidationFailed
+
+        - name: CheckCredit
+          description: Performs credit check against customer exposure
+          raises:
+            - CreditCheckCompleted
+
+        - name: ApplyHold
+          params:
+            - holdType: HoldType
+            - reason: string
+            - severity: HoldSeverity
+          raises:
+            - HoldApplied
+
+        - name: ReleaseHold
+          params:
+            - holdId: PaymentHoldId
+            - releasedBy: UserId
+            - releaseNotes: string
+          raises:
+            - HoldReleased
+
+        - name: ApplyOverride
+          params:
+            - overrideType: OverrideType
+            - originalValue: string
+            - overrideValue: string
+            - reason: string
+            - approvedBy: UserId
+          raises:
+            - OverrideApplied
+
+        - name: ChangePaymentTerms
+          params:
+            - paymentTermsId: PaymentTermsId
+          raises:
+            - PaymentTermsChanged
+
+  domainEvents:
+    - name: PaymentControlCreated
+      fields:
+        - name: paymentControlId
+          type: PaymentControlId
+        - name: orderId
+          type: OrderId
+        - name: customerId
+          type: CustomerId
+        - name: timestamp
+          type: timestamp
+
+    - name: PaymentValidated
+      fields:
+        - name: paymentControlId
+          type: PaymentControlId
+        - name: orderId
+          type: OrderId
+        - name: creditStatus
+          type: CreditStatus
+        - name: timestamp
+          type: timestamp
+
+    - name: PaymentValidationFailed
+      fields:
+        - name: paymentControlId
+          type: PaymentControlId
+        - name: orderId
+          type: OrderId
+        - name: errors
+          type: PaymentValidationError[]
+        - name: timestamp
+          type: timestamp
+
+    - name: CreditCheckCompleted
+      fields:
+        - name: paymentControlId
+          type: PaymentControlId
+        - name: creditCheckId
+          type: CreditCheckId
+        - name: result
+          type: CreditCheckResult
+        - name: timestamp
+          type: timestamp
+
+    - name: HoldApplied
+      fields:
+        - name: paymentControlId
+          type: PaymentControlId
+        - name: holdId
+          type: PaymentHoldId
+        - name: holdType
+          type: HoldType
+        - name: severity
+          type: HoldSeverity
+        - name: timestamp
+          type: timestamp
+
+    - name: HoldReleased
+      fields:
+        - name: paymentControlId
+          type: PaymentControlId
+        - name: holdId
+          type: PaymentHoldId
+        - name: releasedBy
+          type: UserId
+        - name: timestamp
+          type: timestamp
+
+    - name: OverrideApplied
+      fields:
+        - name: paymentControlId
+          type: PaymentControlId
+        - name: overrideId
+          type: PaymentOverrideId
+        - name: overrideType
+          type: OverrideType
+        - name: approvedBy
+          type: UserId
+        - name: timestamp
+          type: timestamp
+
+    - name: PaymentTermsChanged
+      fields:
+        - name: paymentControlId
+          type: PaymentControlId
+        - name: previousTermsId
+          type: PaymentTermsId
+        - name: newTermsId
+          type: PaymentTermsId
+        - name: timestamp
+          type: timestamp
+
+  repositories:
+    - name: PaymentControlRepository
+      methods:
+        - name: getById
+          params:
+            - paymentControlId: PaymentControlId
+          returns: PaymentControl
+        - name: getByOrder
+          params:
+            - orderId: OrderId
+          returns: PaymentControl
+        - name: save
+          params:
+            - paymentControl: PaymentControl
+          returns: void
+
+    - name: PaymentTermsRepository
+      methods:
+        - name: getById
+          params:
+            - paymentTermsId: PaymentTermsId
+          returns: PaymentTerms
+        - name: getByCode
+          params:
+            - code: string
+          returns: PaymentTerms
+        - name: getByCustomer
+          params:
+            - customerId: CustomerId
+          returns: PaymentTerms[]
+        - name: getActive
+          returns: PaymentTerms[]
+
+    - name: PaymentHoldRepository
+      methods:
+        - name: getActiveByCustomer
+          params:
+            - customerId: CustomerId
+          returns: PaymentHold[]
+        - name: getByPaymentControl
+          params:
+            - paymentControlId: PaymentControlId
+          returns: PaymentHold[]
+
+  domainServices:
+    - name: PaymentValidationService
+      description: Validates billing context and commercial terms before order submission
+      methods:
+        - name: validatePayment
+          params:
+            - paymentControl: PaymentControl
+          returns: PaymentValidationResult
+        - name: validateBillingContext
+          params:
+            - customerId: CustomerId
+            - billToId: AddressId
+          returns: ValidationResult
+        - name: validateTerms
+          params:
+            - customerId: CustomerId
+            - paymentTermsId: PaymentTermsId
+          returns: ValidationResult
+
+    - name: CreditService
+      description: Manages credit checks and exposure calculation
+      methods:
+        - name: checkCredit
+          params:
+            - customerId: CustomerId
+            - orderAmount: decimal
+          returns: CreditCheck
+        - name: calculateExposure
+          params:
+            - customerId: CustomerId
+          returns: CreditExposure
+        - name: getCreditLimit
+          params:
+            - customerId: CustomerId
+          returns: CreditLimit
+
+    - name: PaymentHoldService
+      description: Manages payment holds and release workflow
+      methods:
+        - name: evaluateHolds
+          params:
+            - paymentControl: PaymentControl
+          returns: PaymentHold[]
+        - name: canRelease
+          params:
+            - holdId: PaymentHoldId
+            - userId: UserId
+          returns: boolean
+        - name: releaseHold
+          params:
+            - holdId: PaymentHoldId
+            - userId: UserId
+            - notes: string
+          returns: void
+
+    - name: PaymentApprovalService
+      description: Routes payment exceptions for approval
+      methods:
+        - name: determineRequiredApprovals
+          params:
+            - paymentControl: PaymentControl
+          returns: ApprovalRequirement[]
+        - name: submitForApproval
+          params:
+            - paymentControlId: PaymentControlId
+            - approvalType: string
+          returns: ApprovalRequestId
+
+  integrations:
+    - name: erpCreditService
+      type: external
+      description: Integration with ERP finance for credit and customer master
+      endpoints:
+        - name: getCreditStatus
+          method: GET
+          path: /customers/{customerId}/credit
+        - name: getPaymentTerms
+          method: GET
+          path: /customers/{customerId}/payment-terms

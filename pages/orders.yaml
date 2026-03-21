@@ -1,0 +1,503 @@
+# App: order-entry-domain
+# File: pages/orders.yaml
+# Version: 0.1.0
+# Turns: 19
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-21T20:10:08Z
+# Description: Orders management page DSL definition
+# Log:
+# 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+
+kind: Page
+apiVersion: app-dsl/v1
+metadata:
+  name: orders
+  description: Order entry, management, and submission workflow
+  route: /orders
+  authenticated: true
+  domain: orders
+
+spec:
+  routes:
+    - path: /orders
+      component: order-list
+    - path: /orders/new
+      component: order-entry
+    - path: /orders/:orderId
+      component: order-detail
+    - path: /orders/:orderId/edit
+      component: order-entry
+
+  layout:
+    type: full-width
+    header:
+      type: page-header
+      breadcrumbs: true
+
+  sections:
+    order-list:
+      title: Orders
+      components:
+        - type: toolbar
+          actions:
+            - label: New Order
+              action: createNewOrder
+              variant: primary
+              icon: plus
+            - label: Export
+              action: exportOrders
+              variant: secondary
+              icon: download
+
+        - type: tabs
+          binding: activeTab
+          tabs:
+            - value: all
+              label: All Orders
+            - value: draft
+              label: Drafts
+              badge: ${draftCount}
+            - value: pending-approval
+              label: Pending Approval
+              badge: ${pendingApprovalCount}
+            - value: submitted
+              label: Submitted
+            - value: exceptions
+              label: Exceptions
+              badge: ${exceptionCount}
+              variant: warning
+
+        - type: search-filter-bar
+          search:
+            placeholder: Search by order number, customer, or PO
+            binding: searchQuery
+          filters:
+            - name: status
+              type: multi-select
+              options: lookup:orderStatuses
+            - name: dateRange
+              type: date-range
+            - name: customer
+              type: async-select
+              dataSource: api:customers
+
+        - type: data-table
+          name: ordersTable
+          binding: orders
+          columns:
+            - field: orderNumber
+              label: Order #
+              sortable: true
+              link: /orders/${row.id}
+            - field: status
+              label: Status
+              type: status-badge
+              sortable: true
+            - field: customerName
+              label: Customer
+              sortable: true
+            - field: customerPO
+              label: Customer PO
+            - field: grandTotal
+              label: Total
+              type: currency
+              sortable: true
+              align: right
+            - field: createdAt
+              label: Created
+              type: datetime
+              sortable: true
+            - field: submittedAt
+              label: Submitted
+              type: datetime
+              sortable: true
+          rowActions:
+            - label: View
+              action: viewOrder
+              icon: eye
+            - label: Edit
+              action: editOrder
+              icon: edit
+              condition: ${row.status === 'draft'}
+            - label: Submit
+              action: submitOrder
+              icon: send
+              condition: ${row.status === 'draft' || row.status === 'approved'}
+            - label: Cancel
+              action: cancelOrder
+              icon: x
+              variant: danger
+              condition: ${row.status !== 'cancelled' && row.status !== 'submitted'}
+              confirmation: true
+          pagination:
+            pageSize: 25
+            pageSizeOptions: [10, 25, 50, 100]
+
+    order-entry:
+      title: ${orderId ? 'Edit Order' : 'New Order'}
+      stepper:
+        steps:
+          - name: customer
+            label: Customer
+            icon: user
+          - name: products
+            label: Products
+            icon: package
+          - name: shipping
+            label: Shipping
+            icon: truck
+          - name: payment
+            label: Payment
+            icon: credit-card
+          - name: review
+            label: Review
+            icon: check-circle
+
+      forms:
+        customer-step:
+          title: Select Customer
+          components:
+            - type: customer-search
+              name: customerSearch
+              placeholder: Search by customer name, email, or ID
+              binding: selectedCustomer
+              required: true
+              displayFields:
+                - fullName
+                - email
+                - id
+
+            - type: customer-summary
+              binding: selectedCustomer
+              condition: ${selectedCustomer}
+              fields:
+                - fullName
+                - email
+                - phone
+                - defaultShippingAddress
+                - creditStatus
+
+            - type: address-selector
+              name: shipToSelector
+              label: Ship To Address
+              binding: shipToAddress
+              customerBinding: selectedCustomer
+              addressType: shipping
+
+            - type: address-selector
+              name: billToSelector
+              label: Bill To Address
+              binding: billToAddress
+              customerBinding: selectedCustomer
+              addressType: billing
+
+        products-step:
+          title: Add Products
+          components:
+            - type: product-search-add
+              name: productSearch
+              placeholder: Search products by SKU, name, or keyword
+              onAdd: addLineItem
+
+            - type: order-lines-table
+              name: orderLinesTable
+              binding: orderLines
+              columns:
+                - field: lineNumber
+                  label: #
+                  width: 60
+                - field: productName
+                  label: Product
+                - field: sku
+                  label: SKU
+                - field: quantity
+                  label: Qty
+                  type: editable-number
+                  min: 1
+                - field: unitOfMeasure
+                  label: UoM
+                - field: unitPrice
+                  label: Unit Price
+                  type: currency
+                - field: lineTotal
+                  label: Total
+                  type: currency
+                  computed: true
+                - field: availabilityStatus
+                  label: Availability
+                  type: availability-indicator
+              rowActions:
+                - action: editLine
+                  icon: edit
+                - action: removeLine
+                  icon: trash
+                  confirmation: true
+              footer:
+                - label: Subtotal
+                  binding: order.subtotal
+                  type: currency
+
+            - type: inventory-warnings
+              binding: inventoryWarnings
+              variant: warning
+
+        shipping-step:
+          title: Shipping Details
+          components:
+            - type: address-display
+              label: Ship To
+              binding: shipToAddress
+
+            - type: form-section
+              fields:
+                - name: requestedShipDate
+                  label: Requested Ship Date
+                  type: date
+                  binding: order.requestedShipDate
+                  min: ${today}
+
+                - name: requestedDeliveryDate
+                  label: Requested Delivery Date
+                  type: date
+                  binding: order.requestedDeliveryDate
+                  min: ${order.requestedShipDate}
+
+                - name: serviceLevel
+                  label: Service Level
+                  type: select
+                  binding: order.serviceLevel
+                  dataSource: api:serviceLevels
+
+                - name: shippingInstructions
+                  label: Shipping Instructions
+                  type: textarea
+                  binding: order.shippingInstructions
+                  maxLength: 1000
+
+                - name: specialHandling
+                  label: Special Handling
+                  type: checkbox-list
+                  binding: order.specialHandling
+                  options:
+                    - value: fragile
+                      label: Fragile
+                    - value: hazmat
+                      label: Hazardous Materials
+                    - value: signature-required
+                      label: Signature Required
+                    - value: temperature-controlled
+                      label: Temperature Controlled
+
+            - type: shipping-validation
+              binding: shippingValidation
+              showWarnings: true
+              showErrors: true
+
+        payment-step:
+          title: Payment Details
+          components:
+            - type: address-display
+              label: Bill To
+              binding: billToAddress
+
+            - type: credit-status-card
+              binding: creditStatus
+              fields:
+                - creditLimit
+                - currentExposure
+                - availableCredit
+                - status
+
+            - type: form-section
+              fields:
+                - name: paymentTerms
+                  label: Payment Terms
+                  type: select
+                  binding: order.paymentTermsId
+                  dataSource: api:paymentTerms
+                  required: true
+
+            - type: payment-holds
+              binding: paymentHolds
+              variant: error
+              condition: ${paymentHolds.length > 0}
+
+            - type: payment-validation
+              binding: paymentValidation
+              showWarnings: true
+              showErrors: true
+
+        review-step:
+          title: Review & Submit
+          components:
+            - type: order-summary
+              binding: order
+              sections:
+                - customer
+                - lines
+                - shipping
+                - payment
+                - totals
+
+            - type: validation-summary
+              binding: validationResult
+              showAllModules: true
+
+            - type: approval-requirements
+              binding: requiredApprovals
+              condition: ${requiredApprovals.length > 0}
+
+            - type: form-section
+              fields:
+                - name: orderNotes
+                  label: Order Notes
+                  type: textarea
+                  binding: order.notes
+                  maxLength: 2000
+
+          actions:
+            - label: Save Draft
+              action: saveDraft
+              variant: secondary
+            - label: Request Approval
+              action: requestApproval
+              variant: primary
+              condition: ${requiredApprovals.length > 0}
+            - label: Submit Order
+              action: submitOrder
+              variant: primary
+              condition: ${requiredApprovals.length === 0 && validationResult.isValid}
+              confirmation:
+                title: Confirm Submission
+                message: Are you sure you want to submit this order?
+
+    order-detail:
+      title: Order ${order.orderNumber || order.id}
+      components:
+        - type: order-status-banner
+          binding: order.status
+          showTimeline: true
+
+        - type: order-header-card
+          fields:
+            - orderNumber
+            - status
+            - customerName
+            - customerPO
+            - createdAt
+            - createdBy
+            - submittedAt
+
+        - type: tabs
+          tabs:
+            - value: details
+              label: Order Details
+              content:
+                - type: order-lines-readonly
+                  binding: order.lines
+                - type: order-totals
+                  binding: order
+
+            - value: shipping
+              label: Shipping
+              content:
+                - type: shipping-details
+                  binding: order.shipment
+
+            - value: payment
+              label: Payment
+              content:
+                - type: payment-details
+                  binding: order.payment
+
+            - value: history
+              label: History
+              content:
+                - type: audit-timeline
+                  binding: order.auditEvents
+
+            - value: approvals
+              label: Approvals
+              condition: ${order.approvalRequests.length > 0}
+              content:
+                - type: approval-list
+                  binding: order.approvalRequests
+
+        - type: action-bar
+          position: bottom
+          actions:
+            - label: Edit
+              action: editOrder
+              condition: ${order.status === 'draft'}
+            - label: Submit
+              action: submitOrder
+              variant: primary
+              condition: ${order.status === 'approved' || order.status === 'draft'}
+            - label: Resubmit
+              action: resubmitOrder
+              variant: primary
+              condition: ${order.status === 'submission-failed'}
+            - label: Cancel
+              action: cancelOrder
+              variant: danger
+              condition: ${canCancel}
+              confirmation: true
+
+  api:
+    endpoints:
+      - name: listOrders
+        method: GET
+        path: /orders
+
+      - name: createOrder
+        method: POST
+        path: /orders
+
+      - name: getOrder
+        method: GET
+        path: /orders/{orderId}
+
+      - name: updateOrder
+        method: PUT
+        path: /orders/{orderId}
+
+      - name: validateOrder
+        method: POST
+        path: /orders/{orderId}/validate
+
+      - name: submitOrder
+        method: POST
+        path: /orders/{orderId}/submit
+
+      - name: cancelOrder
+        method: POST
+        path: /orders/{orderId}/cancel
+
+      - name: requestApproval
+        method: POST
+        path: /orders/{orderId}/request-approval
+
+      - name: decideApproval
+        method: POST
+        path: /orders/{orderId}/approvals/{approvalId}/decide
+
+  state:
+    orders: Order[]
+    currentOrder: Order | null
+    selectedCustomer: Customer | null
+    orderLines: OrderLine[]
+    validationResult: ValidationResult | null
+    creditStatus: CreditStatus | null
+    shippingValidation: ValidationResult | null
+    paymentValidation: ValidationResult | null
+    requiredApprovals: ApprovalType[]
+    activeStep: number
+    searchQuery: string
+    activeTab: string
+
+  accessibility:
+    stepper: aria-current
+    forms: proper-labels
+    tables: scope-headers
+    modals: focus-trap
+    confirmations: announced

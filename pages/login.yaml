@@ -1,0 +1,191 @@
+# App: order-entry-domain
+# File: pages/login.yaml
+# Version: 0.1.0
+# Turns: 19
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-21T20:10:08Z
+# Description: Login page DSL definition
+# Log:
+# 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+
+kind: Page
+apiVersion: app-dsl/v1
+metadata:
+  name: login
+  description: Authenticated entry flow for existing customer-profile users
+  route: /login
+  authenticated: false
+  domain: customer-profile
+
+spec:
+  layout:
+    type: centered
+    maxWidth: 480px
+    sections:
+      - name: brand-panel
+        type: container
+        alignment: center
+      - name: login-form
+        type: form
+      - name: security-messaging
+        type: container
+        optional: true
+      - name: footer-links
+        type: container
+
+  actors:
+    - name: registered-customer
+      description: Existing customer signing in
+    - name: customer-service-user
+      description: CS user acting through customer-profile workspace
+    - name: administrative-user
+      description: Admin with broader profile access
+
+  entryPoints:
+    - source: public-landing-pages
+    - source: session-expired-redirect
+    - source: protected-route-deep-links
+
+  form:
+    name: loginForm
+    submitAction: authenticate
+    submitLabel: Sign In
+
+    fields:
+      - name: identifier
+        label: Email or Username
+        type: text
+        required: true
+        placeholder: Enter your email or username
+        validation:
+          - rule: required
+            message: Email or username is required
+          - rule: trim-whitespace
+            message: Cannot have leading or trailing whitespace
+
+      - name: password
+        label: Password
+        type: password
+        required: true
+        showToggle: true
+        validation:
+          - rule: required
+            message: Password is required
+
+      - name: rememberDevice
+        label: Remember this device
+        type: checkbox
+        required: false
+        default: false
+
+    validation:
+      mode: onBlur
+      showInlineErrors: true
+      showSummary: true
+      accessible: true
+
+  interactions:
+    - name: submit-login
+      trigger: form-submit
+      steps:
+        - action: client-validate
+          target: loginForm
+        - action: api-call
+          endpoint: authentication.authenticate
+          payload:
+            identifier: ${identifier}
+            password: ${password}
+            rememberDevice: ${rememberDevice}
+        - action: on-success
+          steps:
+            - action: create-session
+            - action: redirect
+              target: ${returnUrl || '/dashboard'}
+        - action: on-error
+          steps:
+            - action: show-error
+              preserveFields:
+                - identifier
+              clearFields:
+                - password
+              accessible: true
+
+  accountStates:
+    - state: invalid-credentials
+      message: The email/username or password is incorrect.
+      preserveIdentifier: true
+      clearPassword: true
+
+    - state: locked-account
+      message: Your account has been locked due to too many failed attempts.
+      showRecoveryLink: true
+
+    - state: deactivated-account
+      message: This account has been deactivated.
+      showSupportLink: true
+
+    - state: mfa-required
+      action: redirect
+      target: /login/mfa
+      passThrough:
+        - mfaChallengeId
+
+    - state: password-expired
+      message: Your password has expired.
+      action: redirect
+      target: /reset-password
+
+    - state: rate-limited
+      message: Too many attempts. Please try again later.
+      retryAfter: true
+
+    - state: service-unavailable
+      message: Login service is temporarily unavailable. Please try again.
+      retryable: true
+
+  links:
+    - label: Create an account
+      route: /register
+      position: below-form
+
+    - label: Forgot your password?
+      route: /forgot-password
+      position: below-form
+
+    - label: Privacy Policy
+      route: /privacy
+      position: footer
+
+    - label: Contact Support
+      route: /support
+      position: footer
+
+  api:
+    endpoint: POST /auth/login
+    request:
+      identifier: string
+      password: string
+      rememberDevice: boolean
+    response:
+      sessionToken: string
+      userId: string
+      roles: string[]
+      mfaRequired: boolean
+      mfaChallengeId: string?
+      redirectUrl: string?
+
+  security:
+    - rule: no-password-logging
+      description: Never log raw passwords in client telemetry
+    - rule: rate-limit-messaging
+      description: Apply rate-limit aware messaging without exposing identifier existence
+    - rule: secure-session
+      description: Support secure session creation
+    - rule: mfa-handoff
+      description: Support MFA challenge handoff when policy requires it
+
+  accessibility:
+    keyboardSupport: full
+    labelAssociation: proper
+    errorAnnouncement: true
+    focusStates: visible

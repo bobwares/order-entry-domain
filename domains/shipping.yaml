@@ -1,0 +1,578 @@
+# App: order-entry-domain
+# File: domains/shipping.yaml
+# Version: 0.1.0
+# Turns: 19
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-21T20:10:08Z
+# Description: Shipping bounded context DSL definition
+# Log:
+# 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+
+kind: BoundedContext
+apiVersion: app-dsl/v1
+metadata:
+  name: shipping
+  description: >
+    Shipping context providing address validation, carrier/service selection,
+    freight terms, shipment readiness, and delivery commitments for order entry.
+  status: draft
+
+spec:
+  aggregates:
+    - name: ShipmentPlan
+      root: true
+      description: >
+        Represents the shipping plan for an order including destination,
+        service level, and delivery commitments.
+
+      entities:
+        - name: ShipmentPlan
+          root: true
+          fields:
+            - name: id
+              type: ShipmentPlanId
+              required: true
+            - name: orderId
+              type: OrderId
+              required: true
+            - name: shipToAddress
+              type: PostalAddress
+              required: true
+            - name: validatedAddress
+              type: ValidatedAddress
+              required: false
+            - name: serviceLevel
+              type: ServiceLevel
+              required: true
+            - name: freightTerms
+              type: FreightTerms
+              required: true
+            - name: requestedShipDate
+              type: date
+              required: false
+            - name: requestedDeliveryDate
+              type: date
+              required: false
+            - name: promisedDeliveryDate
+              type: date
+              required: false
+            - name: carrier
+              type: CarrierReference
+              required: false
+            - name: shippingInstructions
+              type: string
+              required: false
+              maxLength: 1000
+            - name: specialHandling
+              type: SpecialHandling[]
+              required: false
+            - name: splitShipAllowed
+              type: boolean
+              required: true
+            - name: partialShipAllowed
+              type: boolean
+              required: true
+            - name: status
+              type: ShipmentPlanStatus
+              required: true
+            - name: createdAt
+              type: timestamp
+              required: true
+            - name: updatedAt
+              type: timestamp
+              required: true
+
+        - name: DeliveryCommitment
+          root: false
+          fields:
+            - name: id
+              type: DeliveryCommitmentId
+              required: true
+            - name: shipmentPlanId
+              type: ShipmentPlanId
+              required: true
+            - name: commitmentType
+              type: CommitmentType
+              required: true
+            - name: promisedDate
+              type: date
+              required: true
+            - name: confidenceLevel
+              type: ConfidenceLevel
+              required: true
+            - name: constraints
+              type: DeliveryConstraint[]
+              required: false
+            - name: validUntil
+              type: timestamp
+              required: true
+
+        - name: ShippingException
+          root: false
+          fields:
+            - name: id
+              type: ShippingExceptionId
+              required: true
+            - name: shipmentPlanId
+              type: ShipmentPlanId
+              required: true
+            - name: exceptionType
+              type: ShippingExceptionType
+              required: true
+            - name: severity
+              type: ExceptionSeverity
+              required: true
+            - name: message
+              type: string
+              required: true
+            - name: blocksSubmission
+              type: boolean
+              required: true
+            - name: suggestedAction
+              type: string
+              required: false
+            - name: createdAt
+              type: timestamp
+              required: true
+
+      valueObjects:
+        - name: ValidatedAddress
+          fields:
+            - name: originalAddress
+              type: PostalAddress
+              required: true
+            - name: standardizedAddress
+              type: PostalAddress
+              required: true
+            - name: validationStatus
+              type: AddressValidationStatus
+              required: true
+            - name: validationScore
+              type: decimal
+              required: false
+            - name: corrections
+              type: AddressCorrection[]
+              required: false
+
+        - name: AddressCorrection
+          fields:
+            - name: field
+              type: string
+              required: true
+            - name: originalValue
+              type: string
+              required: true
+            - name: correctedValue
+              type: string
+              required: true
+
+        - name: ServiceLevel
+          fields:
+            - name: code
+              type: string
+              required: true
+            - name: name
+              type: string
+              required: true
+            - name: transitDays
+              type: integer
+              required: false
+            - name: guaranteedDelivery
+              type: boolean
+              required: true
+
+        - name: FreightTerms
+          fields:
+            - name: code
+              type: string
+              required: true
+            - name: description
+              type: string
+              required: true
+            - name: paymentResponsibility
+              type: PaymentResponsibility
+              required: true
+            - name: incoterms
+              type: string
+              required: false
+
+        - name: CarrierReference
+          fields:
+            - name: carrierId
+              type: string
+              required: true
+            - name: carrierName
+              type: string
+              required: true
+            - name: carrierAccountNumber
+              type: string
+              required: false
+
+        - name: SpecialHandling
+          fields:
+            - name: type
+              type: SpecialHandlingType
+              required: true
+            - name: instructions
+              type: string
+              required: false
+
+        - name: DeliveryConstraint
+          fields:
+            - name: type
+              type: ConstraintType
+              required: true
+            - name: description
+              type: string
+              required: true
+
+        - name: ShippingQuote
+          fields:
+            - name: carrierId
+              type: string
+              required: true
+            - name: serviceLevel
+              type: ServiceLevel
+              required: true
+            - name: estimatedCost
+              type: decimal
+              required: true
+            - name: currency
+              type: string
+              required: true
+            - name: transitDays
+              type: integer
+              required: true
+            - name: validUntil
+              type: timestamp
+              required: true
+
+      enums:
+        - name: ShipmentPlanStatus
+          values:
+            - draft
+            - validated
+            - committed
+            - ready
+            - exception
+
+        - name: AddressValidationStatus
+          values:
+            - valid
+            - corrected
+            - partial
+            - invalid
+            - not-validated
+
+        - name: PaymentResponsibility
+          values:
+            - prepaid
+            - collect
+            - third-party
+
+        - name: SpecialHandlingType
+          values:
+            - fragile
+            - hazmat
+            - temperature-controlled
+            - oversized
+            - signature-required
+            - adult-signature
+            - no-signature
+            - hold-at-location
+
+        - name: CommitmentType
+          values:
+            - estimated
+            - guaranteed
+            - best-effort
+
+        - name: ConfidenceLevel
+          values:
+            - high
+            - medium
+            - low
+
+        - name: ConstraintType
+          values:
+            - cutoff-time
+            - weekend-delivery
+            - holiday-restriction
+            - weather-delay
+            - capacity-limit
+
+        - name: ShippingExceptionType
+          values:
+            - invalid-address
+            - restricted-destination
+            - service-unavailable
+            - carrier-unavailable
+            - date-infeasible
+            - split-required
+            - special-handling-required
+
+        - name: ExceptionSeverity
+          values:
+            - info
+            - warning
+            - error
+            - blocking
+
+      invariants:
+        - name: valid-ship-to
+          description: Shipment plan must have a valid ship-to address
+        - name: consistent-dates
+          description: Requested delivery date must be after ship date
+        - name: valid-service-level
+          description: Service level must be available for the destination
+
+      behaviors:
+        - name: CreateShipmentPlan
+          params:
+            - orderId: OrderId
+            - shipToAddress: PostalAddress
+            - serviceLevel: ServiceLevel
+          raises:
+            - ShipmentPlanCreated
+
+        - name: ValidateAddress
+          params:
+            - address: PostalAddress
+          returns: ValidatedAddress
+          raises:
+            - AddressValidated
+
+        - name: SelectCarrier
+          params:
+            - carrier: CarrierReference
+          raises:
+            - CarrierSelected
+
+        - name: SetDeliveryDates
+          params:
+            - requestedShipDate: date
+            - requestedDeliveryDate: date
+          raises:
+            - DeliveryDatesSet
+
+        - name: SetFreightTerms
+          params:
+            - freightTerms: FreightTerms
+          raises:
+            - FreightTermsSet
+
+        - name: AddSpecialHandling
+          params:
+            - specialHandling: SpecialHandling
+          raises:
+            - SpecialHandlingAdded
+
+        - name: CommitDelivery
+          params:
+            - promisedDate: date
+            - confidenceLevel: ConfidenceLevel
+          raises:
+            - DeliveryCommitted
+
+        - name: RecordException
+          params:
+            - exceptionType: ShippingExceptionType
+            - message: string
+            - severity: ExceptionSeverity
+          raises:
+            - ShippingExceptionRecorded
+
+  domainEvents:
+    - name: ShipmentPlanCreated
+      fields:
+        - name: shipmentPlanId
+          type: ShipmentPlanId
+        - name: orderId
+          type: OrderId
+        - name: timestamp
+          type: timestamp
+
+    - name: AddressValidated
+      fields:
+        - name: shipmentPlanId
+          type: ShipmentPlanId
+        - name: validationStatus
+          type: AddressValidationStatus
+        - name: timestamp
+          type: timestamp
+
+    - name: CarrierSelected
+      fields:
+        - name: shipmentPlanId
+          type: ShipmentPlanId
+        - name: carrierId
+          type: string
+        - name: timestamp
+          type: timestamp
+
+    - name: DeliveryDatesSet
+      fields:
+        - name: shipmentPlanId
+          type: ShipmentPlanId
+        - name: requestedShipDate
+          type: date
+        - name: requestedDeliveryDate
+          type: date
+        - name: timestamp
+          type: timestamp
+
+    - name: FreightTermsSet
+      fields:
+        - name: shipmentPlanId
+          type: ShipmentPlanId
+        - name: freightTermsCode
+          type: string
+        - name: timestamp
+          type: timestamp
+
+    - name: SpecialHandlingAdded
+      fields:
+        - name: shipmentPlanId
+          type: ShipmentPlanId
+        - name: handlingType
+          type: SpecialHandlingType
+        - name: timestamp
+          type: timestamp
+
+    - name: DeliveryCommitted
+      fields:
+        - name: shipmentPlanId
+          type: ShipmentPlanId
+        - name: commitmentId
+          type: DeliveryCommitmentId
+        - name: promisedDate
+          type: date
+        - name: timestamp
+          type: timestamp
+
+    - name: ShippingExceptionRecorded
+      fields:
+        - name: shipmentPlanId
+          type: ShipmentPlanId
+        - name: exceptionId
+          type: ShippingExceptionId
+        - name: exceptionType
+          type: ShippingExceptionType
+        - name: severity
+          type: ExceptionSeverity
+        - name: timestamp
+          type: timestamp
+
+  repositories:
+    - name: ShipmentPlanRepository
+      methods:
+        - name: getById
+          params:
+            - shipmentPlanId: ShipmentPlanId
+          returns: ShipmentPlan
+        - name: getByOrder
+          params:
+            - orderId: OrderId
+          returns: ShipmentPlan
+        - name: save
+          params:
+            - shipmentPlan: ShipmentPlan
+          returns: void
+
+    - name: ServiceLevelRepository
+      methods:
+        - name: getAvailable
+          params:
+            - originZip: string
+            - destinationZip: string
+            - destinationCountry: string
+          returns: ServiceLevel[]
+        - name: getByCode
+          params:
+            - code: string
+          returns: ServiceLevel
+
+    - name: FreightTermsRepository
+      methods:
+        - name: getByCustomer
+          params:
+            - customerId: CustomerId
+          returns: FreightTerms[]
+        - name: getByCode
+          params:
+            - code: string
+          returns: FreightTerms
+
+  domainServices:
+    - name: AddressValidationService
+      description: Validates and standardizes shipping addresses
+      methods:
+        - name: validate
+          params:
+            - address: PostalAddress
+          returns: ValidatedAddress
+        - name: suggestCorrections
+          params:
+            - address: PostalAddress
+          returns: AddressCorrection[]
+
+    - name: ShippingOptionsService
+      description: Determines available shipping options for an order
+      methods:
+        - name: getAvailableOptions
+          params:
+            - originLocationId: FulfillmentLocationId
+            - destinationAddress: PostalAddress
+            - items: OrderLine[]
+          returns: ShippingOption[]
+        - name: getQuotes
+          params:
+            - shipmentPlanId: ShipmentPlanId
+          returns: ShippingQuote[]
+
+    - name: DeliveryDateService
+      description: Calculates feasible delivery dates
+      methods:
+        - name: calculateDeliveryDate
+          params:
+            - shipDate: date
+            - serviceLevel: ServiceLevel
+            - destinationAddress: PostalAddress
+          returns: DeliveryCommitment
+        - name: validateRequestedDate
+          params:
+            - requestedDate: date
+            - serviceLevel: ServiceLevel
+            - destinationAddress: PostalAddress
+          returns: ValidationResult
+
+    - name: ShippingValidationService
+      description: Validates shipping details for order entry
+      methods:
+        - name: validateShipment
+          params:
+            - shipmentPlan: ShipmentPlan
+            - orderLines: OrderLine[]
+          returns: ValidationResult
+        - name: checkRestrictions
+          params:
+            - destinationAddress: PostalAddress
+            - products: Product[]
+          returns: ShippingException[]
+
+  integrations:
+    - name: addressValidationApi
+      type: external
+      description: Third-party address validation service
+      endpoints:
+        - name: validate
+          method: POST
+          path: /addresses/validate
+
+    - name: carrierRateApi
+      type: external
+      description: Carrier rating and quoting service
+      endpoints:
+        - name: getRates
+          method: POST
+          path: /rates/quote

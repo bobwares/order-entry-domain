@@ -1,0 +1,768 @@
+# App: order-entry-domain
+# File: domains/orders.yaml
+# Version: 0.1.0
+# Turns: 19
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-21T20:10:08Z
+# Description: Orders bounded context DSL definition - orchestration core
+# Log:
+# 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+
+kind: BoundedContext
+apiVersion: app-dsl/v1
+metadata:
+  name: orders
+  description: >
+    Orders context providing the central workflow that coordinates customer selection,
+    product entry, inventory checks, shipping choices, payment controls, approvals,
+    and auditable submission to downstream systems.
+  status: draft
+  isOrchestrator: true
+
+spec:
+  aggregates:
+    - name: Order
+      root: true
+      description: >
+        Central aggregate for the order lifecycle from draft through submission,
+        coordinating validation across all supporting modules.
+
+      entities:
+        - name: Order
+          root: true
+          fields:
+            - name: id
+              type: OrderId
+              required: true
+            - name: orderNumber
+              type: string
+              required: false
+              description: System-assigned order number after submission
+            - name: customerId
+              type: CustomerId
+              required: true
+            - name: customerPO
+              type: string
+              required: false
+              maxLength: 50
+            - name: status
+              type: OrderStatus
+              required: true
+            - name: orderType
+              type: OrderType
+              required: true
+            - name: channel
+              type: string
+              required: true
+            - name: soldToId
+              type: CustomerId
+              required: true
+            - name: shipToId
+              type: AddressId
+              required: false
+            - name: billToId
+              type: AddressId
+              required: false
+            - name: requestedShipDate
+              type: date
+              required: false
+            - name: requestedDeliveryDate
+              type: date
+              required: false
+            - name: paymentTermsId
+              type: PaymentTermsId
+              required: false
+            - name: currency
+              type: string
+              required: true
+              format: iso-4217
+            - name: subtotal
+              type: decimal
+              required: false
+            - name: taxTotal
+              type: decimal
+              required: false
+            - name: shippingTotal
+              type: decimal
+              required: false
+            - name: grandTotal
+              type: decimal
+              required: false
+            - name: notes
+              type: string
+              required: false
+              maxLength: 2000
+            - name: createdBy
+              type: UserId
+              required: true
+            - name: createdAt
+              type: timestamp
+              required: true
+            - name: updatedAt
+              type: timestamp
+              required: true
+            - name: submittedAt
+              type: timestamp
+              required: false
+            - name: submittedBy
+              type: UserId
+              required: false
+
+        - name: OrderLine
+          root: false
+          fields:
+            - name: id
+              type: OrderLineId
+              required: true
+            - name: orderId
+              type: OrderId
+              required: true
+            - name: lineNumber
+              type: integer
+              required: true
+            - name: productId
+              type: ProductId
+              required: true
+            - name: sku
+              type: string
+              required: true
+            - name: productName
+              type: string
+              required: true
+            - name: quantity
+              type: integer
+              required: true
+            - name: unitOfMeasure
+              type: string
+              required: true
+            - name: unitPrice
+              type: decimal
+              required: true
+            - name: lineTotal
+              type: decimal
+              required: true
+              computed: true
+            - name: requestedShipDate
+              type: date
+              required: false
+            - name: fulfillmentLocationId
+              type: FulfillmentLocationId
+              required: false
+            - name: status
+              type: OrderLineStatus
+              required: true
+            - name: notes
+              type: string
+              required: false
+              maxLength: 500
+
+        - name: OrderStatusHistory
+          root: false
+          fields:
+            - name: id
+              type: StatusHistoryId
+              required: true
+            - name: orderId
+              type: OrderId
+              required: true
+            - name: previousStatus
+              type: OrderStatus
+              required: false
+            - name: newStatus
+              type: OrderStatus
+              required: true
+            - name: reason
+              type: string
+              required: false
+            - name: changedBy
+              type: UserId
+              required: true
+            - name: changedAt
+              type: timestamp
+              required: true
+
+        - name: ApprovalRequest
+          root: false
+          fields:
+            - name: id
+              type: ApprovalRequestId
+              required: true
+            - name: orderId
+              type: OrderId
+              required: true
+            - name: approvalType
+              type: ApprovalType
+              required: true
+            - name: reason
+              type: string
+              required: true
+            - name: requestedBy
+              type: UserId
+              required: true
+            - name: requestedAt
+              type: timestamp
+              required: true
+            - name: status
+              type: ApprovalStatus
+              required: true
+            - name: decidedBy
+              type: UserId
+              required: false
+            - name: decidedAt
+              type: timestamp
+              required: false
+            - name: decisionNotes
+              type: string
+              required: false
+
+        - name: SubmissionEvent
+          root: false
+          fields:
+            - name: id
+              type: SubmissionEventId
+              required: true
+            - name: orderId
+              type: OrderId
+              required: true
+            - name: attemptNumber
+              type: integer
+              required: true
+            - name: status
+              type: SubmissionStatus
+              required: true
+            - name: submittedAt
+              type: timestamp
+              required: true
+            - name: submittedBy
+              type: UserId
+              required: true
+            - name: externalOrderId
+              type: string
+              required: false
+            - name: errorCode
+              type: string
+              required: false
+            - name: errorMessage
+              type: string
+              required: false
+            - name: responsePayload
+              type: string
+              required: false
+
+        - name: AuditEvent
+          root: false
+          fields:
+            - name: id
+              type: AuditEventId
+              required: true
+            - name: orderId
+              type: OrderId
+              required: true
+            - name: eventType
+              type: AuditEventType
+              required: true
+            - name: description
+              type: string
+              required: true
+            - name: previousValue
+              type: string
+              required: false
+            - name: newValue
+              type: string
+              required: false
+            - name: userId
+              type: UserId
+              required: true
+            - name: ipAddress
+              type: string
+              required: false
+            - name: timestamp
+              type: timestamp
+              required: true
+
+      valueObjects:
+        - name: ValidationResult
+          fields:
+            - name: isValid
+              type: boolean
+              required: true
+            - name: errors
+              type: ValidationError[]
+              required: false
+            - name: warnings
+              type: ValidationWarning[]
+              required: false
+
+        - name: ValidationError
+          fields:
+            - name: code
+              type: string
+              required: true
+            - name: message
+              type: string
+              required: true
+            - name: field
+              type: string
+              required: false
+            - name: module
+              type: string
+              required: true
+              description: customer-profile, products, inventory, shipping, or payment
+
+        - name: ValidationWarning
+          fields:
+            - name: code
+              type: string
+              required: true
+            - name: message
+              type: string
+              required: true
+            - name: field
+              type: string
+              required: false
+
+      enums:
+        - name: OrderStatus
+          values:
+            - draft
+            - validation-failed
+            - pending-approval
+            - approved
+            - submitted
+            - submission-failed
+            - acknowledged
+            - cancelled
+            - resubmitted
+
+        - name: OrderType
+          values:
+            - standard
+            - rush
+            - scheduled
+            - blanket
+            - return
+
+        - name: OrderLineStatus
+          values:
+            - pending
+            - validated
+            - allocated
+            - backordered
+            - cancelled
+
+        - name: ApprovalType
+          values:
+            - credit-override
+            - discount-override
+            - inventory-exception
+            - non-standard-terms
+            - manager-review
+
+        - name: ApprovalStatus
+          values:
+            - pending
+            - approved
+            - rejected
+            - expired
+
+        - name: SubmissionStatus
+          values:
+            - pending
+            - success
+            - failed
+            - partial
+
+        - name: AuditEventType
+          values:
+            - created
+            - line-added
+            - line-updated
+            - line-removed
+            - status-changed
+            - validation-completed
+            - approval-requested
+            - approval-decided
+            - submitted
+            - submission-failed
+            - cancelled
+
+      invariants:
+        - name: valid-customer
+          description: Order must have a valid customer reference
+        - name: non-empty-lines
+          description: Submitted order must have at least one line
+        - name: positive-quantities
+          description: Line quantities must be positive
+        - name: valid-totals
+          description: Order totals must be calculated correctly
+        - name: submission-requirements
+          description: Order cannot be submitted with blocking validation errors
+
+      behaviors:
+        - name: CreateDraft
+          params:
+            - customerId: CustomerId
+            - orderType: OrderType
+            - channel: string
+            - currency: string
+          raises:
+            - OrderCreated
+
+        - name: AddLine
+          params:
+            - productId: ProductId
+            - quantity: integer
+            - unitPrice: decimal
+          raises:
+            - OrderLineAdded
+
+        - name: UpdateLine
+          params:
+            - lineId: OrderLineId
+            - quantity: integer
+            - unitPrice: decimal
+          raises:
+            - OrderLineUpdated
+
+        - name: RemoveLine
+          params:
+            - lineId: OrderLineId
+          raises:
+            - OrderLineRemoved
+
+        - name: SetShippingDetails
+          params:
+            - shipToId: AddressId
+            - requestedShipDate: date
+            - requestedDeliveryDate: date
+          raises:
+            - ShippingDetailsSet
+
+        - name: SetPaymentDetails
+          params:
+            - billToId: AddressId
+            - paymentTermsId: PaymentTermsId
+          raises:
+            - PaymentDetailsSet
+
+        - name: ValidateOrder
+          description: Orchestrates validation across all modules
+          raises:
+            - OrderValidated
+            - OrderValidationFailed
+
+        - name: RequestApproval
+          params:
+            - approvalType: ApprovalType
+            - reason: string
+          raises:
+            - ApprovalRequested
+
+        - name: DecideApproval
+          params:
+            - approvalRequestId: ApprovalRequestId
+            - decision: ApprovalStatus
+            - notes: string
+          raises:
+            - ApprovalDecided
+
+        - name: Submit
+          description: Submit order to downstream systems
+          raises:
+            - OrderSubmitted
+            - OrderSubmissionFailed
+
+        - name: Cancel
+          params:
+            - reason: string
+          raises:
+            - OrderCancelled
+
+        - name: Resubmit
+          description: Retry submission after failure
+          raises:
+            - OrderResubmitted
+
+  domainEvents:
+    - name: OrderCreated
+      fields:
+        - name: orderId
+          type: OrderId
+        - name: customerId
+          type: CustomerId
+        - name: orderType
+          type: OrderType
+        - name: createdBy
+          type: UserId
+        - name: timestamp
+          type: timestamp
+
+    - name: OrderLineAdded
+      fields:
+        - name: orderId
+          type: OrderId
+        - name: orderLineId
+          type: OrderLineId
+        - name: productId
+          type: ProductId
+        - name: quantity
+          type: integer
+        - name: timestamp
+          type: timestamp
+
+    - name: OrderLineUpdated
+      fields:
+        - name: orderId
+          type: OrderId
+        - name: orderLineId
+          type: OrderLineId
+        - name: previousQuantity
+          type: integer
+        - name: newQuantity
+          type: integer
+        - name: timestamp
+          type: timestamp
+
+    - name: OrderLineRemoved
+      fields:
+        - name: orderId
+          type: OrderId
+        - name: orderLineId
+          type: OrderLineId
+        - name: timestamp
+          type: timestamp
+
+    - name: ShippingDetailsSet
+      fields:
+        - name: orderId
+          type: OrderId
+        - name: shipToId
+          type: AddressId
+        - name: requestedShipDate
+          type: date
+        - name: timestamp
+          type: timestamp
+
+    - name: PaymentDetailsSet
+      fields:
+        - name: orderId
+          type: OrderId
+        - name: billToId
+          type: AddressId
+        - name: paymentTermsId
+          type: PaymentTermsId
+        - name: timestamp
+          type: timestamp
+
+    - name: OrderValidated
+      fields:
+        - name: orderId
+          type: OrderId
+        - name: validationResult
+          type: ValidationResult
+        - name: timestamp
+          type: timestamp
+
+    - name: OrderValidationFailed
+      fields:
+        - name: orderId
+          type: OrderId
+        - name: errors
+          type: ValidationError[]
+        - name: timestamp
+          type: timestamp
+
+    - name: ApprovalRequested
+      fields:
+        - name: orderId
+          type: OrderId
+        - name: approvalRequestId
+          type: ApprovalRequestId
+        - name: approvalType
+          type: ApprovalType
+        - name: timestamp
+          type: timestamp
+
+    - name: ApprovalDecided
+      fields:
+        - name: orderId
+          type: OrderId
+        - name: approvalRequestId
+          type: ApprovalRequestId
+        - name: decision
+          type: ApprovalStatus
+        - name: decidedBy
+          type: UserId
+        - name: timestamp
+          type: timestamp
+
+    - name: OrderSubmitted
+      fields:
+        - name: orderId
+          type: OrderId
+        - name: orderNumber
+          type: string
+        - name: externalOrderId
+          type: string
+        - name: submittedBy
+          type: UserId
+        - name: timestamp
+          type: timestamp
+
+    - name: OrderSubmissionFailed
+      fields:
+        - name: orderId
+          type: OrderId
+        - name: errorCode
+          type: string
+        - name: errorMessage
+          type: string
+        - name: timestamp
+          type: timestamp
+
+    - name: OrderCancelled
+      fields:
+        - name: orderId
+          type: OrderId
+        - name: reason
+          type: string
+        - name: cancelledBy
+          type: UserId
+        - name: timestamp
+          type: timestamp
+
+    - name: OrderResubmitted
+      fields:
+        - name: orderId
+          type: OrderId
+        - name: attemptNumber
+          type: integer
+        - name: timestamp
+          type: timestamp
+
+  repositories:
+    - name: OrderRepository
+      methods:
+        - name: getById
+          params:
+            - orderId: OrderId
+          returns: Order
+        - name: getByOrderNumber
+          params:
+            - orderNumber: string
+          returns: Order
+        - name: getByCustomer
+          params:
+            - customerId: CustomerId
+            - status: OrderStatus[]
+            - limit: integer
+            - offset: integer
+          returns: OrderSearchResult
+        - name: save
+          params:
+            - order: Order
+          returns: void
+        - name: search
+          params:
+            - query: OrderSearchQuery
+          returns: OrderSearchResult
+
+    - name: ApprovalRequestRepository
+      methods:
+        - name: getById
+          params:
+            - approvalRequestId: ApprovalRequestId
+          returns: ApprovalRequest
+        - name: getPendingByOrder
+          params:
+            - orderId: OrderId
+          returns: ApprovalRequest[]
+        - name: getPendingByApprover
+          params:
+            - approverId: UserId
+          returns: ApprovalRequest[]
+        - name: save
+          params:
+            - approvalRequest: ApprovalRequest
+          returns: void
+
+  domainServices:
+    - name: OrderOrchestrationService
+      description: Central orchestration for the end-to-end order lifecycle
+      methods:
+        - name: createOrder
+          params:
+            - command: CreateOrderCommand
+          returns: OrderId
+        - name: validateOrder
+          params:
+            - orderId: OrderId
+          returns: ValidationResult
+        - name: submitOrder
+          params:
+            - orderId: OrderId
+          returns: SubmissionResult
+
+    - name: OrderValidationService
+      description: Coordinates validation across all supporting modules
+      methods:
+        - name: validateCustomer
+          params:
+            - customerId: CustomerId
+          returns: ValidationResult
+        - name: validateProducts
+          params:
+            - lines: OrderLine[]
+          returns: ValidationResult
+        - name: validateInventory
+          params:
+            - lines: OrderLine[]
+            - requestedDate: date
+          returns: ValidationResult
+        - name: validateShipping
+          params:
+            - shipToId: AddressId
+            - requestedShipDate: date
+          returns: ValidationResult
+        - name: validatePayment
+          params:
+            - customerId: CustomerId
+            - billToId: AddressId
+            - orderTotal: decimal
+          returns: ValidationResult
+
+    - name: DuplicateOrderDetectionService
+      description: Detects potential duplicate orders
+      methods:
+        - name: checkForDuplicates
+          params:
+            - customerId: CustomerId
+            - customerPO: string
+            - lines: OrderLine[]
+          returns: DuplicateCheckResult
+
+    - name: ApprovalWorkflowService
+      description: Manages approval routing and workflow
+      methods:
+        - name: determineRequiredApprovals
+          params:
+            - order: Order
+            - validationResult: ValidationResult
+          returns: ApprovalType[]
+        - name: routeForApproval
+          params:
+            - orderId: OrderId
+            - approvalType: ApprovalType
+          returns: ApprovalRequestId
+
+  integrations:
+    - name: erpOrderService
+      type: external
+      description: Integration with ERP for final order creation
+      endpoints:
+        - name: submitOrder
+          method: POST
+          path: /orders
+        - name: getOrderStatus
+          method: GET
+          path: /orders/{orderId}/status

@@ -1,0 +1,533 @@
+# App: order-entry-domain
+# File: domains/products.yaml
+# Version: 0.1.0
+# Turns: 19
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-21T20:10:08Z
+# Description: Products bounded context DSL definition aligned with schema.org/Product
+# Log:
+# 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+
+kind: BoundedContext
+apiVersion: app-dsl/v1
+metadata:
+  name: products
+  description: >
+    Product Catalog / Sellable Product Context owning the canonical representation
+    of sellable products used during order entry. Maps to schema.org/Product.
+  status: draft
+
+spec:
+  schemaAlignment:
+    standard: schema.org/Product
+    mappedFields:
+      - name
+      - description
+      - image
+      - sku
+      - brand
+      - category
+      - mpn
+      - gtin
+      - color
+      - material
+      - hasMeasurement
+      - additionalProperty
+      - offers
+
+  aggregates:
+    - name: Product
+      root: true
+      description: >
+        Encapsulates the consistency boundary for a sellable product definition
+        and its order-entry-relevant attributes.
+
+      entities:
+        - name: Product
+          root: true
+          fields:
+            - name: id
+              type: ProductId
+              required: true
+            - name: sku
+              type: string
+              required: true
+              maxLength: 50
+              schemaMapping: sku
+            - name: displayName
+              type: ProductName
+              required: true
+              schemaMapping: name
+            - name: description
+              type: ProductDescription
+              required: false
+              schemaMapping: description
+            - name: status
+              type: ProductStatus
+              required: true
+            - name: brand
+              type: BrandReference
+              required: false
+              schemaMapping: brand
+            - name: categoryPath
+              type: CategoryPath
+              required: false
+              schemaMapping: category
+            - name: identifiers
+              type: ProductIdentifiers
+              required: true
+            - name: color
+              type: ColorDescriptor
+              required: false
+              schemaMapping: color
+            - name: material
+              type: MaterialDescriptor
+              required: false
+              schemaMapping: material
+            - name: measurements
+              type: Measurement[]
+              required: false
+              schemaMapping: hasMeasurement
+            - name: attributes
+              type: ProductAttribute[]
+              required: false
+              schemaMapping: additionalProperty
+            - name: restrictions
+              type: RestrictionPolicy[]
+              required: false
+            - name: replacement
+              type: ReplacementReference
+              required: false
+            - name: createdAt
+              type: timestamp
+              required: true
+            - name: updatedAt
+              type: timestamp
+              required: true
+
+        - name: ProductMedia
+          root: false
+          fields:
+            - name: id
+              type: MediaId
+              required: true
+            - name: productId
+              type: ProductId
+              required: true
+            - name: imageUrl
+              type: string
+              required: true
+              format: url
+              schemaMapping: image
+            - name: sortOrder
+              type: integer
+              required: true
+            - name: role
+              type: MediaRole
+              required: true
+            - name: isPrimary
+              type: boolean
+              required: true
+
+        - name: OfferSnapshot
+          root: false
+          description: Commercial snapshot used for product-selection context
+          fields:
+            - name: id
+              type: OfferId
+              required: true
+            - name: productId
+              type: ProductId
+              required: true
+            - name: priceCurrency
+              type: string
+              required: true
+              format: iso-4217
+            - name: price
+              type: decimal
+              required: false
+            - name: priceMin
+              type: decimal
+              required: false
+            - name: priceMax
+              type: decimal
+              required: false
+            - name: availability
+              type: OfferAvailability
+              required: true
+            - name: validFrom
+              type: timestamp
+              required: false
+            - name: validThrough
+              type: timestamp
+              required: false
+
+      valueObjects:
+        - name: ProductName
+          fields:
+            - name: value
+              type: string
+              required: true
+              maxLength: 255
+
+        - name: ProductDescription
+          fields:
+            - name: value
+              type: string
+              required: true
+              maxLength: 4000
+
+        - name: BrandReference
+          fields:
+            - name: id
+              type: string
+              required: true
+            - name: name
+              type: string
+              required: true
+              maxLength: 100
+
+        - name: CategoryPath
+          fields:
+            - name: segments
+              type: string[]
+              required: true
+            - name: fullPath
+              type: string
+              required: true
+
+        - name: ProductIdentifiers
+          fields:
+            - name: mpn
+              type: string
+              required: false
+              maxLength: 70
+              schemaMapping: mpn
+            - name: gtin
+              type: string
+              required: false
+              maxLength: 14
+              schemaMapping: gtin
+              validation:
+                - rule: gtin-format
+                  message: GTIN must pass structural validation
+
+        - name: ColorDescriptor
+          fields:
+            - name: value
+              type: string
+              required: true
+              maxLength: 50
+
+        - name: MaterialDescriptor
+          fields:
+            - name: value
+              type: string
+              required: true
+              maxLength: 100
+
+        - name: Measurement
+          fields:
+            - name: type
+              type: MeasurementType
+              required: true
+            - name: value
+              type: decimal
+              required: true
+            - name: unitCode
+              type: string
+              required: true
+              maxLength: 10
+
+        - name: ProductAttribute
+          description: For characteristics without a direct schema-mapped field
+          fields:
+            - name: name
+              type: string
+              required: true
+              maxLength: 100
+            - name: value
+              type: string
+              required: true
+              maxLength: 500
+
+        - name: RestrictionPolicy
+          fields:
+            - name: type
+              type: RestrictionType
+              required: true
+            - name: reason
+              type: string
+              required: true
+            - name: appliesTo
+              type: string
+              required: false
+              description: Customer, channel, geography, or compliance rule
+
+        - name: ReplacementReference
+          fields:
+            - name: replacementProductId
+              type: ProductId
+              required: true
+            - name: effectiveDate
+              type: date
+              required: true
+
+      enums:
+        - name: ProductStatus
+          values:
+            - active
+            - discontinued
+            - restricted
+            - pending
+            - draft
+
+        - name: MediaRole
+          values:
+            - hero
+            - thumbnail
+            - detail
+            - lifestyle
+            - technical
+
+        - name: OfferAvailability
+          values:
+            - in-stock
+            - out-of-stock
+            - pre-order
+            - discontinued
+            - limited-availability
+
+        - name: MeasurementType
+          values:
+            - weight
+            - height
+            - width
+            - depth
+            - volume
+
+        - name: RestrictionType
+          values:
+            - geographic
+            - customer-class
+            - channel
+            - compliance
+            - age
+            - quantity
+
+      invariants:
+        - name: valid-identifier
+          description: Must have at least one usable identifier (sku, mpn, or gtin)
+        - name: non-empty-name
+          description: Sellable product must have a non-empty display name
+        - name: single-primary-image
+          description: At most one primary image used for the image mapping
+        - name: valid-gtin
+          description: GTIN values must pass structural validation
+        - name: schema-first-attributes
+          description: additionalProperty-style attributes only when no direct schema field exists
+        - name: sellability-lifecycle
+          description: Discontinued or blocked product cannot be marked sellable without lifecycle change
+
+      behaviors:
+        - name: CreateProduct
+          params:
+            - sku: string
+            - displayName: ProductName
+            - description: ProductDescription
+          raises:
+            - ProductCreated
+
+        - name: UpdateIdentity
+          params:
+            - displayName: ProductName
+            - description: ProductDescription
+          raises:
+            - ProductUpdated
+
+        - name: AssignBrand
+          params:
+            - brand: BrandReference
+          raises:
+            - ProductUpdated
+
+        - name: AssignCategory
+          params:
+            - categoryPath: CategoryPath
+          raises:
+            - ProductUpdated
+
+        - name: RecordIdentifiers
+          params:
+            - identifiers: ProductIdentifiers
+          raises:
+            - ProductUpdated
+
+        - name: PublishMedia
+          params:
+            - media: ProductMedia
+          raises:
+            - ProductUpdated
+
+        - name: SetMeasurements
+          params:
+            - measurements: Measurement[]
+          raises:
+            - ProductUpdated
+
+        - name: SetRestrictions
+          params:
+            - restrictions: RestrictionPolicy[]
+          raises:
+            - ProductRestrictionsChanged
+
+        - name: SetSellabilityStatus
+          params:
+            - status: ProductStatus
+          raises:
+            - ProductStatusChanged
+
+        - name: RecordOfferSnapshot
+          params:
+            - offerSnapshot: OfferSnapshot
+          raises:
+            - ProductOfferSnapshotUpdated
+
+        - name: MarkReplacement
+          params:
+            - replacement: ReplacementReference
+          raises:
+            - ProductReplacementAssigned
+
+  domainEvents:
+    - name: ProductCreated
+      fields:
+        - name: productId
+          type: ProductId
+        - name: sku
+          type: string
+        - name: timestamp
+          type: timestamp
+
+    - name: ProductUpdated
+      fields:
+        - name: productId
+          type: ProductId
+        - name: changedFields
+          type: string[]
+        - name: timestamp
+          type: timestamp
+
+    - name: ProductStatusChanged
+      fields:
+        - name: productId
+          type: ProductId
+        - name: previousStatus
+          type: ProductStatus
+        - name: newStatus
+          type: ProductStatus
+        - name: timestamp
+          type: timestamp
+
+    - name: ProductRestrictionsChanged
+      fields:
+        - name: productId
+          type: ProductId
+        - name: restrictions
+          type: RestrictionPolicy[]
+        - name: timestamp
+          type: timestamp
+
+    - name: ProductOfferSnapshotUpdated
+      fields:
+        - name: productId
+          type: ProductId
+        - name: offerId
+          type: OfferId
+        - name: timestamp
+          type: timestamp
+
+    - name: ProductReplacementAssigned
+      fields:
+        - name: productId
+          type: ProductId
+        - name: replacementProductId
+          type: ProductId
+        - name: effectiveDate
+          type: date
+        - name: timestamp
+          type: timestamp
+
+  repositories:
+    - name: ProductRepository
+      methods:
+        - name: getById
+          params:
+            - productId: ProductId
+          returns: Product
+        - name: getBySku
+          params:
+            - sku: string
+          returns: Product
+        - name: getByGtin
+          params:
+            - gtin: string
+          returns: Product
+        - name: search
+          params:
+            - query: ProductSearchQuery
+          returns: ProductSearchResult
+        - name: add
+          params:
+            - product: Product
+          returns: void
+        - name: update
+          params:
+            - product: Product
+          returns: void
+
+  domainServices:
+    - name: ProductSearchService
+      description: Search products by multiple identifiers and descriptive fields
+      methods:
+        - name: search
+          params:
+            - name: string
+            - sku: string
+            - gtin: string
+            - mpn: string
+            - category: string
+            - limit: integer
+            - offset: integer
+          returns: ProductSearchResult
+
+    - name: ProductAttributeMappingService
+      description: Maps internal product attributes to schema.org/Product fields
+      methods:
+        - name: mapToSchemaOrg
+          params:
+            - product: Product
+          returns: SchemaOrgProduct
+
+    - name: ProductIdentifierValidationService
+      description: Validates GTIN, MPN, and other identifier formats
+      methods:
+        - name: validateGtin
+          params:
+            - gtin: string
+          returns: ValidationResult
+        - name: validateMpn
+          params:
+            - mpn: string
+          returns: ValidationResult
+
+    - name: ProductSellabilityService
+      description: Determines if a product can be sold in a given context
+      methods:
+        - name: checkSellability
+          params:
+            - productId: ProductId
+            - customerId: CustomerId
+            - channel: string
+            - geography: string
+          returns: SellabilityResult

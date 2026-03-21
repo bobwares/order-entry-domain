@@ -1,0 +1,388 @@
+# App: order-entry-domain
+# File: pages/customer-profile.yaml
+# Version: 0.1.0
+# Turns: 19
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-21T20:10:08Z
+# Description: Customer profile management page DSL definition
+# Log:
+# 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+
+kind: Page
+apiVersion: app-dsl/v1
+metadata:
+  name: customer-profile
+  description: Customer profile viewing and editing page
+  route: /profile
+  authenticated: true
+  domain: customer-profile
+
+spec:
+  layout:
+    type: sidebar
+    sidebar:
+      width: 240px
+      navigation:
+        - label: Overview
+          route: /profile
+          icon: user
+        - label: Personal Information
+          route: /profile/personal
+          icon: id-card
+        - label: Addresses
+          route: /profile/addresses
+          icon: map-pin
+        - label: Payment Methods
+          route: /profile/payment
+          icon: credit-card
+        - label: Preferences
+          route: /profile/preferences
+          icon: settings
+        - label: Order History
+          route: /profile/orders
+          icon: package
+        - label: Security
+          route: /profile/security
+          icon: shield
+    main:
+      type: content-area
+      maxWidth: 800px
+
+  sections:
+    overview:
+      route: /profile
+      components:
+        - type: profile-header
+          fields:
+            - avatar
+            - fullName
+            - email
+            - memberSince
+            - status
+        - type: quick-stats
+          items:
+            - label: Total Orders
+              value: ${orderCount}
+            - label: Default Address
+              value: ${defaultShippingAddress.city}
+            - label: Payment Methods
+              value: ${paymentMethodCount}
+        - type: recent-activity
+          limit: 5
+          items:
+            - type: order
+            - type: profile-update
+
+    personal-information:
+      route: /profile/personal
+      title: Personal Information
+      form:
+        name: personalInfoForm
+        mode: view-edit
+        submitAction: updateProfile
+
+        fields:
+          - name: firstName
+            label: First Name
+            type: text
+            required: true
+            binding: customer.fullName.first
+
+          - name: lastName
+            label: Last Name
+            type: text
+            required: true
+            binding: customer.fullName.last
+
+          - name: middleInitial
+            label: Middle Initial
+            type: text
+            required: false
+            maxLength: 1
+            binding: customer.fullName.middleInitial
+
+          - name: email
+            label: Email Address
+            type: email
+            required: true
+            binding: customer.email
+            readonly: true
+            changeAction: requestEmailChange
+
+          - name: phone
+            label: Phone Number
+            type: phone
+            required: false
+            format: structured
+            binding: customer.phone
+
+          - name: dateOfBirth
+            label: Date of Birth
+            type: date
+            required: false
+            binding: customer.dateOfBirth
+
+          - name: gender
+            label: Gender
+            type: select
+            required: false
+            binding: customer.gender
+            options:
+              - value: male
+                label: Male
+              - value: female
+                label: Female
+              - value: non-binary
+                label: Non-binary
+              - value: prefer-not-to-say
+                label: Prefer not to say
+
+    addresses:
+      route: /profile/addresses
+      title: Addresses
+      components:
+        - type: address-list
+          binding: customer.addresses
+          actions:
+            - add
+            - edit
+            - delete
+            - setDefault
+          card:
+            fields:
+              - type
+              - addressLine1
+              - addressLine2
+              - city
+              - region
+              - postalCode
+              - country
+              - isDefault
+          emptyState:
+            message: No addresses saved yet.
+            cta:
+              label: Add Address
+              action: openAddressModal
+
+        - type: address-modal
+          name: addressModal
+          form:
+            fields:
+              - name: type
+                label: Address Type
+                type: select
+                options:
+                  - value: shipping
+                    label: Shipping
+                  - value: billing
+                    label: Billing
+
+              - name: addressLine1
+                label: Address Line 1
+                type: text
+                required: true
+
+              - name: addressLine2
+                label: Address Line 2
+                type: text
+                required: false
+
+              - name: city
+                label: City
+                type: text
+                required: true
+
+              - name: region
+                label: State/Province
+                type: text
+                required: true
+
+              - name: postalCode
+                label: Postal Code
+                type: text
+                required: true
+
+              - name: country
+                label: Country
+                type: select
+                required: true
+                options: lookup:countries
+
+              - name: isDefault
+                label: Set as default
+                type: checkbox
+                default: false
+
+    preferences:
+      route: /profile/preferences
+      title: Preferences
+      form:
+        name: preferencesForm
+        mode: view-edit
+        submitAction: updatePreferences
+
+        fieldGroups:
+          - name: localization
+            label: Language & Currency
+            fields:
+              - name: preferredLanguage
+                label: Preferred Language
+                type: select
+                binding: customer.preferredLanguage
+                options: lookup:languages
+
+              - name: preferredCurrency
+                label: Preferred Currency
+                type: select
+                binding: customer.preferredCurrency
+                options: lookup:currencies
+
+          - name: marketing
+            label: Marketing Preferences
+            fields:
+              - name: newsletterOptIn
+                label: Subscribe to newsletter
+                type: toggle
+                binding: customer.marketingPreferences.newsletterOptIn
+
+              - name: smsOptIn
+                label: Receive SMS notifications
+                type: toggle
+                binding: customer.marketingPreferences.smsOptIn
+
+              - name: personalizedOffers
+                label: Personalized offers and recommendations
+                type: toggle
+                binding: customer.marketingPreferences.personalizedOffersFlag
+
+          - name: notifications
+            label: Notification Preferences
+            fields:
+              - name: orderConfirmation
+                label: Order confirmation channel
+                type: select
+                binding: customer.notificationPreferences.orderConfirmationChannel
+                options:
+                  - value: email
+                    label: Email
+                  - value: sms
+                    label: SMS
+                  - value: push
+                    label: Push Notification
+                  - value: none
+                    label: None
+
+              - name: shippingUpdates
+                label: Shipping updates channel
+                type: select
+                binding: customer.notificationPreferences.shippingUpdatesChannel
+                options:
+                  - value: email
+                    label: Email
+                  - value: sms
+                    label: SMS
+                  - value: push
+                    label: Push Notification
+                  - value: none
+                    label: None
+
+    security:
+      route: /profile/security
+      title: Security
+      components:
+        - type: section
+          title: Change Password
+          form:
+            name: changePasswordForm
+            submitAction: changePassword
+            fields:
+              - name: currentPassword
+                label: Current Password
+                type: password
+                required: true
+
+              - name: newPassword
+                label: New Password
+                type: password
+                required: true
+                showStrengthIndicator: true
+
+              - name: confirmNewPassword
+                label: Confirm New Password
+                type: password
+                required: true
+                validation:
+                  - rule: match
+                    field: newPassword
+
+        - type: section
+          title: Two-Factor Authentication
+          component: mfa-settings
+          binding: customer.mfaEnabled
+
+        - type: section
+          title: Account Actions
+          actions:
+            - label: Deactivate Account
+              action: deactivateAccount
+              variant: warning
+              confirmation: true
+
+            - label: Request Data Export
+              action: requestDataExport
+              variant: secondary
+
+            - label: Delete Account
+              action: requestDeletion
+              variant: danger
+              confirmation: true
+              message: >
+                This action is irreversible. All your data will be permanently deleted.
+
+  api:
+    endpoints:
+      - name: getProfile
+        method: GET
+        path: /customers/{customerId}
+
+      - name: updateProfile
+        method: PATCH
+        path: /customers/{customerId}
+
+      - name: addAddress
+        method: POST
+        path: /customers/{customerId}/addresses
+
+      - name: updateAddress
+        method: PUT
+        path: /customers/{customerId}/addresses/{addressId}
+
+      - name: deleteAddress
+        method: DELETE
+        path: /customers/{customerId}/addresses/{addressId}
+
+      - name: setDefaultAddress
+        method: POST
+        path: /customers/{customerId}/addresses/{addressId}/set-default
+
+      - name: updatePreferences
+        method: PUT
+        path: /customers/{customerId}/preferences
+
+      - name: changePassword
+        method: POST
+        path: /customers/{customerId}/change-password
+
+      - name: deactivateAccount
+        method: POST
+        path: /customers/{customerId}/deactivate
+
+      - name: requestDeletion
+        method: POST
+        path: /customers/{customerId}/request-deletion
+
+  accessibility:
+    formLabels: proper
+    navigation: keyboard-accessible
+    confirmationDialogs: screen-reader-announced
+    loadingStates: aria-live

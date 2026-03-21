@@ -1,0 +1,356 @@
+# App: order-entry-domain
+# File: pages/products.yaml
+# Version: 0.1.0
+# Turns: 19
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-21T20:10:08Z
+# Description: Products catalog page DSL definition
+# Log:
+# 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+
+kind: Page
+apiVersion: app-dsl/v1
+metadata:
+  name: products
+  description: Product catalog search and browsing for order entry
+  route: /products
+  authenticated: true
+  domain: products
+
+spec:
+  layout:
+    type: sidebar-filters
+    sidebar:
+      width: 280px
+      sticky: true
+      type: filter-panel
+    main:
+      type: content-area
+
+  sections:
+    search-header:
+      components:
+        - type: search-bar
+          name: productSearch
+          placeholder: Search by SKU, name, GTIN, or keyword
+          binding: searchQuery
+          debounce: 300ms
+          suggestions: true
+          recentSearches: true
+
+        - type: view-toggle
+          options:
+            - value: grid
+              icon: grid
+            - value: list
+              icon: list
+          binding: viewMode
+          default: grid
+
+        - type: sort-dropdown
+          label: Sort by
+          binding: sortBy
+          options:
+            - value: relevance
+              label: Relevance
+            - value: name-asc
+              label: Name (A-Z)
+            - value: name-desc
+              label: Name (Z-A)
+            - value: sku
+              label: SKU
+            - value: newest
+              label: Newest
+
+    filters:
+      type: filter-panel
+      collapsible: true
+      filters:
+        - name: category
+          label: Category
+          type: tree-select
+          binding: categoryFilter
+          dataSource: lookup:categories
+          multiSelect: true
+
+        - name: brand
+          label: Brand
+          type: checkbox-list
+          binding: brandFilter
+          dataSource: api:brands
+          showCount: true
+          maxVisible: 10
+          searchable: true
+
+        - name: status
+          label: Status
+          type: checkbox-list
+          binding: statusFilter
+          options:
+            - value: active
+              label: Active
+              default: true
+            - value: discontinued
+              label: Discontinued
+            - value: restricted
+              label: Restricted
+
+        - name: availability
+          label: Availability
+          type: checkbox-list
+          binding: availabilityFilter
+          options:
+            - value: in-stock
+              label: In Stock
+            - value: limited
+              label: Limited Stock
+            - value: backorder
+              label: Backorder Available
+
+        - name: priceRange
+          label: Price Range
+          type: range-slider
+          binding: priceFilter
+          min: 0
+          max: 10000
+          step: 10
+          format: currency
+
+      actions:
+        - label: Clear All
+          action: clearFilters
+        - label: Apply
+          action: applyFilters
+          variant: primary
+
+    results:
+      components:
+        - type: results-summary
+          binding: searchResults
+          template: "Showing {showing} of {total} products"
+
+        - type: product-grid
+          name: productGrid
+          binding: products
+          columns:
+            mobile: 1
+            tablet: 2
+            desktop: 3
+          card:
+            type: product-card
+            fields:
+              - image:
+                  binding: primaryImage
+                  fallback: /images/product-placeholder.png
+              - badges:
+                  binding: status
+                  type: status-badge
+              - name:
+                  binding: displayName
+                  truncate: 2
+              - sku:
+                  binding: sku
+                  prefix: "SKU:"
+              - brand:
+                  binding: brand.name
+              - price:
+                  binding: offerSnapshot.price
+                  format: currency
+              - availability:
+                  binding: offerSnapshot.availability
+                  type: availability-indicator
+            actions:
+              - label: View Details
+                action: openProductDetail
+                variant: secondary
+              - label: Add to Order
+                action: addToCurrentOrder
+                variant: primary
+                condition: ${product.status === 'active'}
+
+        - type: pagination
+          binding: pagination
+          pageSize: 24
+          pageSizeOptions: [12, 24, 48, 96]
+          showTotal: true
+
+    product-detail-modal:
+      type: modal
+      name: productDetailModal
+      size: large
+      sections:
+        - name: header
+          layout: two-column
+          left:
+            - type: image-gallery
+              binding: product.media
+              mainImage: primary
+              thumbnails: true
+          right:
+            - type: product-info
+              fields:
+                - name:
+                    binding: product.displayName
+                    size: xl
+                - sku:
+                    binding: product.sku
+                    label: "SKU:"
+                - brand:
+                    binding: product.brand.name
+                    label: "Brand:"
+                - category:
+                    binding: product.categoryPath.fullPath
+                    label: "Category:"
+                - status:
+                    binding: product.status
+                    type: badge
+                - price:
+                    binding: product.offerSnapshot.price
+                    format: currency
+                    size: lg
+                - availability:
+                    binding: product.offerSnapshot.availability
+                    type: availability-indicator
+
+        - name: identifiers
+          title: Product Identifiers
+          type: key-value-list
+          items:
+            - label: MPN
+              binding: product.identifiers.mpn
+            - label: GTIN
+              binding: product.identifiers.gtin
+
+        - name: attributes
+          title: Specifications
+          type: attributes-table
+          binding: product.attributes
+          columns:
+            - name: name
+              label: Attribute
+            - name: value
+              label: Value
+
+        - name: measurements
+          title: Measurements
+          type: measurements-list
+          binding: product.measurements
+          condition: ${product.measurements.length > 0}
+
+        - name: restrictions
+          title: Restrictions
+          type: alert-list
+          binding: product.restrictions
+          variant: warning
+          condition: ${product.restrictions.length > 0}
+
+        - name: description
+          title: Description
+          type: rich-text
+          binding: product.description
+
+      footer:
+        actions:
+          - label: Close
+            action: closeModal
+            variant: secondary
+          - label: Add to Order
+            action: addToCurrentOrder
+            variant: primary
+            params:
+              productId: ${product.id}
+            condition: ${product.status === 'active'}
+
+    add-to-order-modal:
+      type: modal
+      name: addToOrderModal
+      size: medium
+      title: Add to Order
+      form:
+        name: addToOrderForm
+        fields:
+          - name: quantity
+            label: Quantity
+            type: number
+            required: true
+            min: 1
+            default: 1
+            validation:
+              - rule: min
+                value: 1
+                message: Quantity must be at least 1
+
+          - name: unitOfMeasure
+            label: Unit of Measure
+            type: select
+            binding: product.availableUnits
+            required: true
+
+          - name: notes
+            label: Line Notes
+            type: textarea
+            required: false
+            maxLength: 500
+
+        submit:
+          label: Add to Order
+          action: confirmAddToOrder
+
+  api:
+    endpoints:
+      - name: searchProducts
+        method: GET
+        path: /products
+        params:
+          - query: string
+          - category: string[]
+          - brand: string[]
+          - status: string[]
+          - availability: string[]
+          - priceMin: number
+          - priceMax: number
+          - sortBy: string
+          - page: number
+          - pageSize: number
+
+      - name: getProduct
+        method: GET
+        path: /products/{productId}
+
+      - name: getProductAvailability
+        method: GET
+        path: /products/{productId}/availability
+
+      - name: addToOrder
+        method: POST
+        path: /orders/{orderId}/lines
+        body:
+          productId: string
+          quantity: number
+          unitOfMeasure: string
+          notes: string
+
+  state:
+    searchQuery: string
+    viewMode: grid | list
+    sortBy: string
+    filters:
+      category: string[]
+      brand: string[]
+      status: string[]
+      availability: string[]
+      priceRange: [number, number]
+    products: Product[]
+    pagination:
+      page: number
+      pageSize: number
+      total: number
+    selectedProduct: Product | null
+    currentOrderId: OrderId | null
+
+  accessibility:
+    searchInput: aria-label
+    filterPanel: aria-expanded
+    productCards: focusable
+    modalTrap: true
+    announceResults: aria-live

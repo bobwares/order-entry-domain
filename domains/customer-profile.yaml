@@ -1,0 +1,460 @@
+# App: order-entry-domain
+# File: domains/customer-profile.yaml
+# Version: 0.1.0
+# Turns: 19
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-21T20:10:08Z
+# Description: Customer Profile bounded context DSL definition
+# Log:
+# 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+
+kind: BoundedContext
+apiVersion: app-dsl/v1
+metadata:
+  name: customer-profile
+  description: >
+    Customer Management context owning all concepts, rules, and lifecycle
+    related to customer identity, personal information, preferences, addresses,
+    stored payment instruments, and profile-level history visibility.
+  status: draft
+
+spec:
+  aggregates:
+    - name: Customer
+      root: true
+      description: >
+        Encapsulates the consistency boundary for everything that defines
+        "this person/company as our customer"
+
+      entities:
+        - name: Customer
+          root: true
+          fields:
+            - name: id
+              type: CustomerId
+              required: true
+            - name: fullName
+              type: FullName
+              required: true
+            - name: email
+              type: EmailAddress
+              required: true
+            - name: phone
+              type: PhoneNumber
+              required: false
+            - name: dateOfBirth
+              type: date
+              required: false
+            - name: gender
+              type: Gender
+              required: false
+            - name: preferredLanguage
+              type: string
+              required: false
+            - name: preferredCurrency
+              type: string
+              required: false
+            - name: status
+              type: CustomerStatus
+              required: true
+            - name: createdAt
+              type: timestamp
+              required: true
+            - name: updatedAt
+              type: timestamp
+              required: true
+
+        - name: Address
+          root: false
+          fields:
+            - name: id
+              type: AddressId
+              required: true
+            - name: customerId
+              type: CustomerId
+              required: true
+            - name: type
+              type: AddressType
+              required: true
+            - name: postalAddress
+              type: PostalAddress
+              required: true
+            - name: isDefault
+              type: boolean
+              required: true
+
+      valueObjects:
+        - name: FullName
+          fields:
+            - name: first
+              type: string
+              required: true
+              maxLength: 100
+            - name: last
+              type: string
+              required: true
+              maxLength: 100
+            - name: middleInitial
+              type: string
+              required: false
+              maxLength: 1
+
+        - name: EmailAddress
+          fields:
+            - name: value
+              type: string
+              required: true
+              format: email
+          validation:
+            - rule: email-format
+              message: Must be a valid email address
+
+        - name: PhoneNumber
+          fields:
+            - name: category
+              type: PhoneCategory
+              required: true
+            - name: countryCode
+              type: string
+              required: true
+              maxLength: 4
+            - name: areaCode
+              type: string
+              required: false
+              maxLength: 5
+            - name: prefix
+              type: string
+              required: true
+              maxLength: 4
+            - name: lineNumber
+              type: string
+              required: true
+              maxLength: 4
+            - name: extension
+              type: string
+              required: false
+              maxLength: 10
+
+        - name: PostalAddress
+          fields:
+            - name: addressLine1
+              type: string
+              required: true
+              maxLength: 255
+            - name: addressLine2
+              type: string
+              required: false
+              maxLength: 255
+            - name: city
+              type: string
+              required: true
+              maxLength: 100
+            - name: region
+              type: string
+              required: true
+              maxLength: 100
+            - name: postalCode
+              type: string
+              required: true
+              maxLength: 20
+            - name: country
+              type: string
+              required: true
+              maxLength: 2
+              format: iso-3166-alpha-2
+
+        - name: MarketingPreferences
+          fields:
+            - name: newsletterOptIn
+              type: boolean
+              required: true
+              default: false
+            - name: smsOptIn
+              type: boolean
+              required: true
+              default: false
+            - name: personalizedOffersFlag
+              type: boolean
+              required: true
+              default: false
+
+        - name: NotificationPreferences
+          fields:
+            - name: orderConfirmationChannel
+              type: NotificationChannel
+              required: true
+            - name: shippingUpdatesChannel
+              type: NotificationChannel
+              required: true
+
+      enums:
+        - name: CustomerStatus
+          values:
+            - active
+            - inactive
+            - deactivated
+            - pending-verification
+
+        - name: AddressType
+          values:
+            - shipping
+            - billing
+
+        - name: PhoneCategory
+          values:
+            - home
+            - work
+            - cell
+            - fax
+            - other
+
+        - name: Gender
+          values:
+            - male
+            - female
+            - non-binary
+            - prefer-not-to-say
+            - other
+
+        - name: NotificationChannel
+          values:
+            - email
+            - sms
+            - push
+            - none
+
+      invariants:
+        - name: valid-contact
+          description: Must have at least one valid EmailAddress or PhoneNumber
+        - name: single-default-shipping
+          description: At most one default shipping address
+        - name: single-default-billing
+          description: At most one default billing address
+        - name: required-name-parts
+          description: FullName must contain last and first; middleInitial limited to one character
+        - name: no-duplicate-addresses
+          description: Cannot add duplicate addresses (structural equality)
+        - name: deactivation-reason
+          description: Deactivation reason required when deactivating
+
+      behaviors:
+        - name: RegisterNewCustomer
+          params:
+            - fullName: FullName
+            - email: EmailAddress
+            - phone: PhoneNumber
+            - password: string
+          raises:
+            - CustomerRegistered
+
+        - name: ChangePersonalDetails
+          params:
+            - fullName: FullName
+            - dateOfBirth: date
+            - gender: Gender
+          raises:
+            - CustomerProfileUpdated
+
+        - name: AddAddress
+          params:
+            - addressData: PostalAddress
+            - type: AddressType
+          raises:
+            - AddressAdded
+
+        - name: UpdateAddress
+          params:
+            - addressId: AddressId
+            - newData: PostalAddress
+          raises:
+            - AddressUpdated
+
+        - name: RemoveAddress
+          params:
+            - addressId: AddressId
+          raises:
+            - AddressRemoved
+
+        - name: SetDefaultShippingAddress
+          params:
+            - addressId: AddressId
+          raises:
+            - DefaultAddressChanged
+
+        - name: SetDefaultBillingAddress
+          params:
+            - addressId: AddressId
+          raises:
+            - DefaultAddressChanged
+
+        - name: ChangePassword
+          params:
+            - oldPassword: string
+            - newPassword: string
+          raises:
+            - PasswordChanged
+
+        - name: UpdatePreferences
+          params:
+            - marketingPreferences: MarketingPreferences
+            - notificationPreferences: NotificationPreferences
+          raises:
+            - PreferencesChanged
+
+        - name: Deactivate
+          params:
+            - reason: string
+          raises:
+            - CustomerDeactivated
+
+        - name: RequestDeletion
+          raises:
+            - ProfileDeletionRequested
+
+  domainEvents:
+    - name: CustomerRegistered
+      fields:
+        - name: customerId
+          type: CustomerId
+        - name: email
+          type: EmailAddress
+        - name: timestamp
+          type: timestamp
+
+    - name: CustomerProfileUpdated
+      fields:
+        - name: customerId
+          type: CustomerId
+        - name: changedFields
+          type: string[]
+        - name: timestamp
+          type: timestamp
+
+    - name: AddressAdded
+      fields:
+        - name: customerId
+          type: CustomerId
+        - name: addressId
+          type: AddressId
+        - name: addressType
+          type: AddressType
+        - name: timestamp
+          type: timestamp
+
+    - name: AddressUpdated
+      fields:
+        - name: customerId
+          type: CustomerId
+        - name: addressId
+          type: AddressId
+        - name: timestamp
+          type: timestamp
+
+    - name: AddressRemoved
+      fields:
+        - name: customerId
+          type: CustomerId
+        - name: addressId
+          type: AddressId
+        - name: timestamp
+          type: timestamp
+
+    - name: DefaultAddressChanged
+      fields:
+        - name: customerId
+          type: CustomerId
+        - name: addressId
+          type: AddressId
+        - name: addressType
+          type: AddressType
+        - name: timestamp
+          type: timestamp
+
+    - name: PasswordChanged
+      fields:
+        - name: customerId
+          type: CustomerId
+        - name: timestamp
+          type: timestamp
+
+    - name: PreferencesChanged
+      fields:
+        - name: customerId
+          type: CustomerId
+        - name: timestamp
+          type: timestamp
+
+    - name: CustomerDeactivated
+      fields:
+        - name: customerId
+          type: CustomerId
+        - name: reason
+          type: string
+        - name: timestamp
+          type: timestamp
+
+    - name: ProfileDeletionRequested
+      fields:
+        - name: customerId
+          type: CustomerId
+        - name: timestamp
+          type: timestamp
+
+  repositories:
+    - name: CustomerRepository
+      methods:
+        - name: getById
+          params:
+            - customerId: CustomerId
+          returns: Customer
+        - name: getByEmail
+          params:
+            - email: EmailAddress
+          returns: Customer
+        - name: add
+          params:
+            - customer: Customer
+          returns: void
+        - name: update
+          params:
+            - customer: Customer
+          returns: void
+        - name: existsByEmail
+          params:
+            - email: EmailAddress
+          returns: boolean
+
+  domainServices:
+    - name: CustomerRegistrationService
+      description: Coordinates email uniqueness check, password hashing, welcome event
+      methods:
+        - name: registerCustomer
+          params:
+            - registrationData: CustomerRegistrationCommand
+          returns: CustomerId
+
+    - name: AuthenticationService
+      description: Login, MFA verification, token issuance
+      methods:
+        - name: authenticate
+          params:
+            - email: EmailAddress
+            - password: string
+          returns: AuthenticationResult
+        - name: verifyMfa
+          params:
+            - customerId: CustomerId
+            - mfaCode: string
+          returns: AuthenticationResult
+
+    - name: ProfilePrivacyService
+      description: Handles data export/erasure requests per GDPR/CCPA
+      methods:
+        - name: exportCustomerData
+          params:
+            - customerId: CustomerId
+          returns: CustomerDataExport
+        - name: eraseCustomerData
+          params:
+            - customerId: CustomerId
+          returns: void

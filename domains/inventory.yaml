@@ -1,0 +1,432 @@
+# App: order-entry-domain
+# File: domains/inventory.yaml
+# Version: 0.1.0
+# Turns: 19
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-21T20:10:08Z
+# Description: Inventory bounded context DSL definition
+# Log:
+# 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+
+kind: BoundedContext
+apiVersion: app-dsl/v1
+metadata:
+  name: inventory
+  description: >
+    Inventory context providing availability, allocation visibility,
+    backorder policy, and fulfillment constraints for order entry.
+  status: draft
+
+spec:
+  aggregates:
+    - name: InventoryPosition
+      root: true
+      description: >
+        Represents the availability state for a product at a fulfillment location.
+
+      entities:
+        - name: InventoryPosition
+          root: true
+          fields:
+            - name: id
+              type: InventoryPositionId
+              required: true
+            - name: productId
+              type: ProductId
+              required: true
+            - name: locationId
+              type: FulfillmentLocationId
+              required: true
+            - name: quantityOnHand
+              type: integer
+              required: true
+            - name: quantityAllocated
+              type: integer
+              required: true
+            - name: quantityAvailable
+              type: integer
+              required: true
+              computed: true
+              formula: quantityOnHand - quantityAllocated
+            - name: quantityOnOrder
+              type: integer
+              required: false
+            - name: reorderPoint
+              type: integer
+              required: false
+            - name: backorderAllowed
+              type: boolean
+              required: true
+            - name: lastUpdated
+              type: timestamp
+              required: true
+
+        - name: FulfillmentLocation
+          root: false
+          fields:
+            - name: id
+              type: FulfillmentLocationId
+              required: true
+            - name: name
+              type: string
+              required: true
+              maxLength: 100
+            - name: type
+              type: LocationType
+              required: true
+            - name: address
+              type: PostalAddress
+              required: true
+            - name: isActive
+              type: boolean
+              required: true
+            - name: capabilities
+              type: FulfillmentCapability[]
+              required: false
+
+        - name: AllocationRecord
+          root: false
+          fields:
+            - name: id
+              type: AllocationId
+              required: true
+            - name: inventoryPositionId
+              type: InventoryPositionId
+              required: true
+            - name: orderId
+              type: OrderId
+              required: true
+            - name: orderLineId
+              type: OrderLineId
+              required: true
+            - name: quantityAllocated
+              type: integer
+              required: true
+            - name: status
+              type: AllocationStatus
+              required: true
+            - name: allocatedAt
+              type: timestamp
+              required: true
+            - name: expiresAt
+              type: timestamp
+              required: false
+
+      valueObjects:
+        - name: AvailabilityResult
+          fields:
+            - name: productId
+              type: ProductId
+              required: true
+            - name: requestedQuantity
+              type: integer
+              required: true
+            - name: availableQuantity
+              type: integer
+              required: true
+            - name: canFulfill
+              type: boolean
+              required: true
+            - name: backorderQuantity
+              type: integer
+              required: false
+            - name: expectedDate
+              type: date
+              required: false
+            - name: locationBreakdown
+              type: LocationAvailability[]
+              required: false
+
+        - name: LocationAvailability
+          fields:
+            - name: locationId
+              type: FulfillmentLocationId
+              required: true
+            - name: locationName
+              type: string
+              required: true
+            - name: availableQuantity
+              type: integer
+              required: true
+            - name: expectedDate
+              type: date
+              required: false
+
+        - name: InventoryConstraint
+          fields:
+            - name: type
+              type: ConstraintType
+              required: true
+            - name: severity
+              type: ConstraintSeverity
+              required: true
+            - name: message
+              type: string
+              required: true
+            - name: blocksSubmission
+              type: boolean
+              required: true
+
+        - name: FulfillmentCapability
+          fields:
+            - name: type
+              type: string
+              required: true
+            - name: enabled
+              type: boolean
+              required: true
+
+      enums:
+        - name: LocationType
+          values:
+            - warehouse
+            - distribution-center
+            - store
+            - drop-ship
+            - third-party
+
+        - name: AllocationStatus
+          values:
+            - pending
+            - confirmed
+            - released
+            - expired
+            - cancelled
+
+        - name: ConstraintType
+          values:
+            - insufficient-stock
+            - backorder-required
+            - split-ship-required
+            - location-unavailable
+            - minimum-not-met
+            - maximum-exceeded
+
+        - name: ConstraintSeverity
+          values:
+            - info
+            - warning
+            - error
+            - blocking
+
+      invariants:
+        - name: non-negative-quantities
+          description: All quantity fields must be non-negative
+        - name: available-calculation
+          description: Available quantity equals on-hand minus allocated
+        - name: allocation-not-exceed-available
+          description: Cannot allocate more than available quantity
+
+      behaviors:
+        - name: CheckAvailability
+          params:
+            - productId: ProductId
+            - quantity: integer
+            - requestedDate: date
+            - locationPreferences: FulfillmentLocationId[]
+          returns: AvailabilityResult
+
+        - name: AllocateInventory
+          params:
+            - productId: ProductId
+            - quantity: integer
+            - orderId: OrderId
+            - orderLineId: OrderLineId
+            - locationId: FulfillmentLocationId
+          raises:
+            - InventoryAllocated
+
+        - name: ReleaseAllocation
+          params:
+            - allocationId: AllocationId
+          raises:
+            - AllocationReleased
+
+        - name: ConfirmAllocation
+          params:
+            - allocationId: AllocationId
+          raises:
+            - AllocationConfirmed
+
+        - name: UpdatePosition
+          params:
+            - productId: ProductId
+            - locationId: FulfillmentLocationId
+            - quantityOnHand: integer
+          raises:
+            - InventoryPositionUpdated
+
+  domainEvents:
+    - name: InventoryAllocated
+      fields:
+        - name: allocationId
+          type: AllocationId
+        - name: productId
+          type: ProductId
+        - name: locationId
+          type: FulfillmentLocationId
+        - name: orderId
+          type: OrderId
+        - name: quantity
+          type: integer
+        - name: timestamp
+          type: timestamp
+
+    - name: AllocationReleased
+      fields:
+        - name: allocationId
+          type: AllocationId
+        - name: productId
+          type: ProductId
+        - name: quantity
+          type: integer
+        - name: timestamp
+          type: timestamp
+
+    - name: AllocationConfirmed
+      fields:
+        - name: allocationId
+          type: AllocationId
+        - name: timestamp
+          type: timestamp
+
+    - name: InventoryPositionUpdated
+      fields:
+        - name: inventoryPositionId
+          type: InventoryPositionId
+        - name: productId
+          type: ProductId
+        - name: locationId
+          type: FulfillmentLocationId
+        - name: previousQuantity
+          type: integer
+        - name: newQuantity
+          type: integer
+        - name: timestamp
+          type: timestamp
+
+    - name: LowStockAlert
+      fields:
+        - name: productId
+          type: ProductId
+        - name: locationId
+          type: FulfillmentLocationId
+        - name: currentQuantity
+          type: integer
+        - name: reorderPoint
+          type: integer
+        - name: timestamp
+          type: timestamp
+
+  repositories:
+    - name: InventoryPositionRepository
+      methods:
+        - name: getByProductAndLocation
+          params:
+            - productId: ProductId
+            - locationId: FulfillmentLocationId
+          returns: InventoryPosition
+        - name: getByProduct
+          params:
+            - productId: ProductId
+          returns: InventoryPosition[]
+        - name: getByLocation
+          params:
+            - locationId: FulfillmentLocationId
+          returns: InventoryPosition[]
+        - name: save
+          params:
+            - position: InventoryPosition
+          returns: void
+
+    - name: AllocationRepository
+      methods:
+        - name: getById
+          params:
+            - allocationId: AllocationId
+          returns: AllocationRecord
+        - name: getByOrder
+          params:
+            - orderId: OrderId
+          returns: AllocationRecord[]
+        - name: save
+          params:
+            - allocation: AllocationRecord
+          returns: void
+        - name: delete
+          params:
+            - allocationId: AllocationId
+          returns: void
+
+    - name: FulfillmentLocationRepository
+      methods:
+        - name: getById
+          params:
+            - locationId: FulfillmentLocationId
+          returns: FulfillmentLocation
+        - name: getActive
+          returns: FulfillmentLocation[]
+        - name: getByCapability
+          params:
+            - capability: string
+          returns: FulfillmentLocation[]
+
+  domainServices:
+    - name: AvailabilityService
+      description: Provides near-real-time inventory validation for order lines
+      methods:
+        - name: checkAvailability
+          params:
+            - productId: ProductId
+            - quantity: integer
+            - requestedDate: date
+            - locationPreferences: FulfillmentLocationId[]
+          returns: AvailabilityResult
+        - name: checkMultipleProducts
+          params:
+            - items: AvailabilityRequest[]
+          returns: AvailabilityResult[]
+
+    - name: AllocationService
+      description: Manages inventory allocation lifecycle
+      methods:
+        - name: allocateForOrder
+          params:
+            - orderId: OrderId
+            - lines: OrderLine[]
+          returns: AllocationResult[]
+        - name: releaseForOrder
+          params:
+            - orderId: OrderId
+          returns: void
+
+    - name: InventoryPolicyService
+      description: Evaluates backorder, split-ship, and allocation policies
+      methods:
+        - name: evaluatePolicy
+          params:
+            - productId: ProductId
+            - quantity: integer
+            - availability: AvailabilityResult
+          returns: InventoryConstraint[]
+        - name: canBackorder
+          params:
+            - productId: ProductId
+            - customerId: CustomerId
+          returns: boolean
+        - name: canSplitShip
+          params:
+            - orderId: OrderId
+          returns: boolean
+
+  integrations:
+    - name: erpInventoryService
+      type: external
+      description: Integration with ERP/WMS for authoritative inventory data
+      endpoints:
+        - name: getAvailableToPromise
+          method: GET
+          path: /inventory/atp
+        - name: syncPositions
+          method: POST
+          path: /inventory/sync

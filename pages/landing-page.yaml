@@ -1,0 +1,326 @@
+# App: order-entry-domain
+# File: pages/landing-page.yaml
+# Version: 0.1.0
+# Turns: 19
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-21T20:10:08Z
+# Description: Public landing page DSL definition
+# Log:
+# 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+
+kind: Page
+apiVersion: app-dsl/v1
+metadata:
+  name: landing-page
+  description: Customer-facing public landing page for the order entry system
+  route: /
+  authenticated: false
+  title: "Bob's Market - Marketplace for Application Implementation Patterns"
+
+spec:
+  theme:
+    mode: dark
+    primaryColor: "#6366f1"  # Indigo
+    accentColor: "#10b981"   # Emerald
+    neutralPalette: slate
+    fonts:
+      body: Inter
+      code: Geist Mono
+    accessibility:
+      contrast: WCAG-AA
+      keyboardNavigation: full
+
+  layout:
+    type: stacked
+    sections:
+      - name: header
+        type: fixed-header
+      - name: hero
+        type: hero-section
+      - name: featured-patterns
+        type: content-section
+      - name: categories
+        type: content-section
+      - name: how-it-works
+        type: content-section
+      - name: testimonials
+        type: content-section
+        optional: true
+      - name: final-cta
+        type: cta-section
+      - name: footer
+        type: footer
+
+  sections:
+    header:
+      height: 64px
+      behavior: fixed-top
+      style:
+        shadow: subtle
+        backdropBlur: true
+      layout:
+        left:
+          - type: logo
+            text: "Bob's Market"
+            icon: globe
+        center:
+          - type: navigation
+            items:
+              - label: Patterns
+                route: /patterns
+              - label: Categories
+                route: /categories
+              - label: Pricing
+                route: /pricing
+              - label: Blog
+                route: /blog
+              - label: Docs
+                route: /docs
+        right:
+          - type: search-input
+            placeholder: "Search patterns, e.g. DDD Order Entry"
+          - type: button
+            variant: outline
+            label: Login
+            route: /login
+          - type: button
+            variant: primary
+            label: Sign Up
+            route: /register
+      mobile:
+        collapseNavigation: true
+        menuType: full-screen-overlay
+
+    hero:
+      height: 80vh
+      background:
+        type: gradient
+        from: indigo-950
+        via: purple-950
+        to: black
+        overlay: subtle-code-texture
+      content:
+        alignment: center
+        heading:
+          text: Discover & Adopt Proven Application Patterns
+          size: 5xl
+          weight: bold
+        subtitle:
+          text: >
+            The curated marketplace for battle-tested implementation patterns,
+            architectures, templates, and blueprints — built for developers & teams.
+          size: xl
+          color: muted
+          maxWidth: 3xl
+        cta:
+          primary:
+            label: Browse Patterns
+            route: /patterns
+            size: large
+            icon: arrow-right
+          secondary:
+            label: Sign Up Free
+            route: /register
+            variant: outline
+            size: large
+        trust:
+          text: "Trusted by 1,200+ developers · 450+ patterns · Next.js · NestJS · DDD · and more"
+          size: sm
+          color: muted
+          icons:
+            - nextjs
+            - nestjs
+            - typescript
+            - postgres
+
+    featured-patterns:
+      title: Featured Patterns
+      titleAlignment: center
+      layout:
+        mobile: horizontal-scroll
+        desktop: grid-4-col
+      items:
+        type: pattern-card
+        fields:
+          - preview-image
+          - title
+          - description
+          - badges
+          - difficulty
+          - cta
+        mockData:
+          - title: Event Sourcing + CQRS in NestJS
+            description: Production-ready implementation with PostgreSQL
+            badges: [NestJS, PostgreSQL, TypeScript]
+            difficulty: Intermediate
+          - title: DDD Order Entry System
+            description: Full domain model with aggregates and events
+            badges: [TypeScript, DDD, Clean Architecture]
+            difficulty: Advanced
+          - title: Next.js Auth with OAuth2
+            description: Complete authentication flow with providers
+            badges: [Next.js, OAuth2, JWT]
+            difficulty: Beginner
+          - title: Microservices Communication
+            description: Event-driven patterns with message queues
+            badges: [RabbitMQ, gRPC, TypeScript]
+            difficulty: Advanced
+
+    categories:
+      title: Explore by Category
+      titleAlignment: center
+      layout:
+        mobile: grid-2-col
+        desktop: grid-4-col
+      items:
+        type: category-card
+        style:
+          hover: lift-scale
+        fields:
+          - icon
+          - title
+          - link
+        mockData:
+          - title: Architecture Patterns
+            icon: layers
+          - title: Frontend Patterns
+            icon: code
+          - title: Backend Patterns
+            icon: server
+          - title: Domain-Driven Design
+            icon: cube
+          - title: Microservices
+            icon: grid
+          - title: Security & Auth
+            icon: shield
+          - title: Monorepo & Tooling
+            icon: folder
+
+    how-it-works:
+      title: Accelerate Your Development
+      titleAlignment: center
+      layout:
+        mobile: stacked
+        desktop: grid-4-col
+      items:
+        - icon: search
+          title: Discover
+          description: Search curated real-world patterns
+        - icon: eye
+          title: Preview
+          description: Detailed docs, code snippets, diagrams, pros/cons
+        - icon: download
+          title: Adopt
+          description: Download ZIP, copy code, or generate via CLI
+        - icon: zap
+          title: Implement Faster
+          description: Skip boilerplate, avoid common pitfalls
+
+    testimonials:
+      title: What Developers Are Saying
+      titleAlignment: center
+      layout:
+        type: carousel
+        itemsVisible: 2-4
+      items:
+        type: quote-card
+        fields:
+          - quote
+          - author
+          - company
+          - avatar
+          - rating
+        mockData:
+          - quote: "Bob's Market saved our team weeks on the initial DDD setup."
+            author: Senior Dev
+            company: TechCo
+            rating: 5
+
+    final-cta:
+      background:
+        type: gradient
+        accent: emerald-indigo
+      content:
+        alignment: center
+        heading:
+          text: Ready to build better software faster?
+          size: 2xl
+        cta:
+          label: Get Started — It's Free
+          route: /register
+          size: large
+          variant: primary
+        note:
+          text: No credit card required. Start browsing instantly.
+          size: sm
+          color: muted
+
+    footer:
+      layout:
+        type: multi-column
+        columns:
+          - heading: Company
+            links:
+              - label: About
+                route: /about
+              - label: Terms
+                route: /terms
+              - label: Privacy
+                route: /privacy
+              - label: Contact
+                route: /contact
+          - heading: Resources
+            links:
+              - label: Documentation
+                route: /docs
+              - label: Blog
+                route: /blog
+              - label: Changelog
+                route: /changelog
+          - heading: Social
+            links:
+              - label: GitHub
+                url: https://github.com
+                icon: github
+              - label: Twitter/X
+                url: https://x.com
+                icon: twitter
+              - label: Discord
+                url: https://discord.com
+                icon: discord
+          - heading: Newsletter
+            component: newsletter-form
+            fields:
+              - name: email
+                type: email
+                placeholder: Enter your email
+                validation:
+                  - rule: required
+                  - rule: email
+            submit:
+              label: Subscribe
+            success:
+              type: toast
+              message: Thanks for subscribing!
+      bottomBar:
+        text: © 2026 Bob's Market
+        alignment: center
+
+  seo:
+    title: "Bob's Market — Marketplace for Application Implementation Patterns"
+    description: >
+      Discover, preview and adopt proven application patterns, architectures,
+      templates and blueprints for faster development.
+    openGraph: true
+    twitterCards: true
+
+  responsive:
+    mobile: "<640px"
+    tablet: "640-1024px"
+    desktop: ">1024px"
+
+  tooltips:
+    component: shadcn/tooltip
+    delay: 300ms
+    style: dark-background
+    placement: context-aware

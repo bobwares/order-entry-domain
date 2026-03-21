@@ -1,0 +1,306 @@
+# App: order-entry-domain
+# File: lookups/enums.yaml
+# Version: 0.1.0
+# Turns: 19
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-21T20:10:08Z
+# Description: Shared enumeration lookups for the order entry system
+# Log:
+# 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+
+kind: Lookups
+apiVersion: app-dsl/v1
+metadata:
+  name: enums
+  description: Shared enumeration values across all domains
+
+spec:
+  enums:
+    # Customer Profile Domain
+    customerStatus:
+      - value: active
+        label: Active
+      - value: inactive
+        label: Inactive
+      - value: deactivated
+        label: Deactivated
+      - value: pending-verification
+        label: Pending Verification
+
+    addressType:
+      - value: shipping
+        label: Shipping
+      - value: billing
+        label: Billing
+
+    phoneCategory:
+      - value: home
+        label: Home
+      - value: work
+        label: Work
+      - value: cell
+        label: Cell
+      - value: fax
+        label: Fax
+      - value: other
+        label: Other
+
+    gender:
+      - value: male
+        label: Male
+      - value: female
+        label: Female
+      - value: non-binary
+        label: Non-binary
+      - value: prefer-not-to-say
+        label: Prefer not to say
+      - value: other
+        label: Other
+
+    notificationChannel:
+      - value: email
+        label: Email
+      - value: sms
+        label: SMS
+      - value: push
+        label: Push Notification
+      - value: none
+        label: None
+
+    # Products Domain
+    productStatus:
+      - value: active
+        label: Active
+        color: green
+      - value: discontinued
+        label: Discontinued
+        color: red
+      - value: restricted
+        label: Restricted
+        color: orange
+      - value: pending
+        label: Pending
+        color: yellow
+      - value: draft
+        label: Draft
+        color: gray
+
+    offerAvailability:
+      - value: in-stock
+        label: In Stock
+        color: green
+        icon: check-circle
+      - value: out-of-stock
+        label: Out of Stock
+        color: red
+        icon: x-circle
+      - value: pre-order
+        label: Pre-Order
+        color: blue
+        icon: clock
+      - value: discontinued
+        label: Discontinued
+        color: gray
+        icon: ban
+      - value: limited-availability
+        label: Limited Availability
+        color: orange
+        icon: alert-triangle
+
+    # Orders Domain
+    orderStatus:
+      - value: draft
+        label: Draft
+        color: gray
+      - value: validation-failed
+        label: Validation Failed
+        color: red
+      - value: pending-approval
+        label: Pending Approval
+        color: yellow
+      - value: approved
+        label: Approved
+        color: blue
+      - value: submitted
+        label: Submitted
+        color: green
+      - value: submission-failed
+        label: Submission Failed
+        color: red
+      - value: acknowledged
+        label: Acknowledged
+        color: green
+      - value: cancelled
+        label: Cancelled
+        color: gray
+      - value: resubmitted
+        label: Resubmitted
+        color: blue
+
+    orderType:
+      - value: standard
+        label: Standard Order
+      - value: rush
+        label: Rush Order
+      - value: scheduled
+        label: Scheduled Order
+      - value: blanket
+        label: Blanket Order
+      - value: return
+        label: Return Order
+
+    approvalType:
+      - value: credit-override
+        label: Credit Override
+      - value: discount-override
+        label: Discount Override
+      - value: inventory-exception
+        label: Inventory Exception
+      - value: non-standard-terms
+        label: Non-Standard Terms
+      - value: manager-review
+        label: Manager Review
+
+    approvalStatus:
+      - value: pending
+        label: Pending
+        color: yellow
+      - value: approved
+        label: Approved
+        color: green
+      - value: rejected
+        label: Rejected
+        color: red
+      - value: expired
+        label: Expired
+        color: gray
+
+    # Inventory Domain
+    allocationStatus:
+      - value: pending
+        label: Pending
+      - value: confirmed
+        label: Confirmed
+      - value: released
+        label: Released
+      - value: expired
+        label: Expired
+      - value: cancelled
+        label: Cancelled
+
+    # Shipping Domain
+    addressValidationStatus:
+      - value: valid
+        label: Valid
+        color: green
+      - value: corrected
+        label: Corrected
+        color: blue
+      - value: partial
+        label: Partial Match
+        color: yellow
+      - value: invalid
+        label: Invalid
+        color: red
+      - value: not-validated
+        label: Not Validated
+        color: gray
+
+    specialHandlingType:
+      - value: fragile
+        label: Fragile
+        icon: alert-triangle
+      - value: hazmat
+        label: Hazardous Materials
+        icon: flame
+      - value: temperature-controlled
+        label: Temperature Controlled
+        icon: thermometer
+      - value: oversized
+        label: Oversized
+        icon: maximize
+      - value: signature-required
+        label: Signature Required
+        icon: edit-3
+      - value: adult-signature
+        label: Adult Signature Required
+        icon: user-check
+      - value: no-signature
+        label: No Signature Required
+        icon: user-x
+      - value: hold-at-location
+        label: Hold at Location
+        icon: map-pin
+
+    # Payment Domain
+    creditStatus:
+      - value: good-standing
+        label: Good Standing
+        color: green
+      - value: credit-hold
+        label: Credit Hold
+        color: red
+      - value: over-limit
+        label: Over Limit
+        color: orange
+      - value: new-customer
+        label: New Customer
+        color: blue
+      - value: cash-only
+        label: Cash Only
+        color: yellow
+      - value: suspended
+        label: Suspended
+        color: red
+
+    holdType:
+      - value: credit-limit-exceeded
+        label: Credit Limit Exceeded
+      - value: past-due-balance
+        label: Past Due Balance
+      - value: new-customer-review
+        label: New Customer Review
+      - value: fraud-review
+        label: Fraud Review
+      - value: manual-hold
+        label: Manual Hold
+      - value: payment-dispute
+        label: Payment Dispute
+
+  # Reference Data
+  countries:
+    dataSource: static
+    file: countries.json
+
+  currencies:
+    - value: USD
+      label: US Dollar
+      symbol: $
+    - value: EUR
+      label: Euro
+      symbol: €
+    - value: GBP
+      label: British Pound
+      symbol: £
+    - value: CAD
+      label: Canadian Dollar
+      symbol: $
+    - value: AUD
+      label: Australian Dollar
+      symbol: $
+
+  languages:
+    - value: en
+      label: English
+    - value: es
+      label: Spanish
+    - value: fr
+      label: French
+    - value: de
+      label: German
+    - value: pt
+      label: Portuguese
+    - value: zh
+      label: Chinese
+    - value: ja
+      label: Japanese

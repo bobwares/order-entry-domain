@@ -1,0 +1,279 @@
+# App: order-entry-domain
+# File: pages/registration.yaml
+# Version: 0.1.0
+# Turns: 19
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-21T20:10:08Z
+# Description: Registration page DSL definition
+# Log:
+# 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+
+kind: Page
+apiVersion: app-dsl/v1
+metadata:
+  name: registration
+  description: Web registration flow for creating a new customer-profile account
+  route: /register
+  authenticated: false
+  domain: customer-profile
+
+spec:
+  layout:
+    type: centered
+    maxWidth: 560px
+    sections:
+      - name: intro-panel
+        type: container
+        alignment: center
+      - name: registration-form
+        type: form
+      - name: consent-panel
+        type: container
+        optional: true
+      - name: login-link
+        type: container
+
+  actors:
+    - name: new-self-service-customer
+      description: New customer registering for the first time
+    - name: assisted-onboarding-user
+      description: User completing registration with support guidance
+
+  form:
+    name: registrationForm
+    submitAction: register
+    submitLabel: Create Account
+
+    fieldGroups:
+      - name: identity
+        label: Your Information
+        fields:
+          - name: firstName
+            label: First Name
+            type: text
+            required: true
+            maxLength: 100
+            validation:
+              - rule: required
+                message: First name is required
+
+          - name: lastName
+            label: Last Name
+            type: text
+            required: true
+            maxLength: 100
+            validation:
+              - rule: required
+                message: Last name is required
+
+          - name: middleInitial
+            label: Middle Initial
+            type: text
+            required: false
+            maxLength: 1
+
+      - name: contact
+        label: Contact Information
+        fields:
+          - name: email
+            label: Email Address
+            type: email
+            required: true
+            validation:
+              - rule: required
+                message: Email is required
+              - rule: email
+                message: Please enter a valid email address
+              - rule: unique
+                message: This email is already registered
+                asyncValidation: true
+
+          - name: phone
+            label: Phone Number
+            type: phone
+            required: true
+            format: structured
+            fields:
+              - name: countryCode
+                type: select
+                default: "+1"
+              - name: areaCode
+                type: text
+                maxLength: 5
+              - name: prefix
+                type: text
+                maxLength: 4
+              - name: lineNumber
+                type: text
+                maxLength: 4
+            validation:
+              - rule: required
+                message: Phone number is required
+
+      - name: security
+        label: Create Password
+        fields:
+          - name: password
+            label: Password
+            type: password
+            required: true
+            showToggle: true
+            showStrengthIndicator: true
+            validation:
+              - rule: required
+                message: Password is required
+              - rule: minLength
+                value: 8
+                message: Password must be at least 8 characters
+              - rule: pattern
+                value: "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)"
+                message: Password must contain uppercase, lowercase, and a number
+
+          - name: confirmPassword
+            label: Confirm Password
+            type: password
+            required: true
+            showToggle: true
+            validation:
+              - rule: required
+                message: Please confirm your password
+              - rule: match
+                field: password
+                message: Passwords do not match
+
+      - name: preferences
+        label: Preferences (Optional)
+        collapsed: true
+        fields:
+          - name: preferredLanguage
+            label: Preferred Language
+            type: select
+            required: false
+            options:
+              - value: en
+                label: English
+              - value: es
+                label: Spanish
+              - value: fr
+                label: French
+
+          - name: preferredCurrency
+            label: Preferred Currency
+            type: select
+            required: false
+            options:
+              - value: USD
+                label: US Dollar
+              - value: EUR
+                label: Euro
+              - value: GBP
+                label: British Pound
+
+          - name: marketingConsent
+            label: Subscribe to newsletter and promotional emails
+            type: checkbox
+            required: false
+            default: false
+
+    validation:
+      mode: onBlur
+      showInlineErrors: true
+      accessible: true
+
+  interactions:
+    - name: submit-registration
+      trigger: form-submit
+      steps:
+        - action: client-validate
+          target: registrationForm
+        - action: api-call
+          endpoint: customer.register
+          payload:
+            fullName:
+              first: ${firstName}
+              last: ${lastName}
+              middleInitial: ${middleInitial}
+            email: ${email}
+            phone: ${phone}
+            password: ${password}
+            preferences:
+              language: ${preferredLanguage}
+              currency: ${preferredCurrency}
+              marketingConsent: ${marketingConsent}
+        - action: on-success
+          variants:
+            - condition: directSignIn
+              steps:
+                - action: create-session
+                - action: redirect
+                  target: /dashboard
+            - condition: emailVerificationRequired
+              steps:
+                - action: redirect
+                  target: /verify-email
+            - condition: adminApprovalRequired
+              steps:
+                - action: show-message
+                  message: Registration submitted for approval.
+
+  successVariants:
+    - name: direct-sign-in
+      description: Sign in immediately after successful registration
+      redirect: /dashboard
+
+    - name: email-verification
+      description: Registration complete but email verification required
+      redirect: /verify-email
+
+    - name: admin-approval
+      description: Registration complete but admin approval required
+      showMessage: true
+
+  links:
+    - label: Already have an account? Sign in
+      route: /login
+      position: below-form
+
+    - label: Terms of Service
+      route: /terms
+      position: consent-panel
+
+    - label: Privacy Policy
+      route: /privacy
+      position: consent-panel
+
+  api:
+    endpoint: POST /customers/register
+    request:
+      fullName:
+        first: string
+        last: string
+        middleInitial: string?
+      email: string
+      phone: PhoneNumber
+      password: string
+      preferences:
+        language: string?
+        currency: string?
+        marketingConsent: boolean
+    response:
+      customerId: string
+      sessionToken: string?
+      verificationRequired: boolean
+      approvalRequired: boolean
+      nextStep: string
+
+  security:
+    - rule: no-email-enumeration
+      description: Do not expose whether an email already exists until policy allows
+    - rule: password-policy
+      description: Apply password policy consistently across client and server
+    - rule: anti-automation
+      description: Support anti-automation controls if needed
+    - rule: consent-auditable
+      description: Ensure consent capture is auditable
+
+  accessibility:
+    fieldGrouping: clear
+    validationFeedback: screen-reader-accessible
+    passwordRequirements: non-color-dependent
