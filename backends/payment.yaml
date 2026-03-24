@@ -1,0 +1,708 @@
+# App: order-entry-domain
+# File: backends/payment.yaml
+# Version: 0.1.0
+# Turns: T002
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-24T22:03:08Z
+# Description: Backend API definition for Payment bounded context
+# Log:
+# T002, 0.1.0, 2026/03/24, 05:03 PM, Claude Opus 4.5
+
+kind: Backend
+apiVersion: app-dsl/v1
+metadata:
+  name: payment-api
+  description: REST API for Payment controls, credit management, and billing context
+  version: 1.0.0
+  basePath: /api/v1/payment
+  boundedContext: payment
+
+spec:
+  authentication:
+    type: bearer
+    scopes:
+      - payment:read
+      - payment:write
+      - payment:admin
+      - credit:read
+      - credit:override
+      - hold:manage
+
+  resources:
+    - name: PaymentControl
+      path: /controls
+      operations:
+        - name: getPaymentControl
+          method: GET
+          path: /{paymentControlId}
+          summary: Get payment control by ID
+          parameters:
+            - name: paymentControlId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Payment control found
+              body:
+                ref: PaymentControlResponse
+            404:
+              description: Payment control not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - payment:read
+
+        - name: getPaymentControlByOrder
+          method: GET
+          path: /by-order/{orderId}
+          summary: Get payment control for an order
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Payment control found
+              body:
+                ref: PaymentControlResponse
+            404:
+              description: Payment control not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - payment:read
+
+        - name: createPaymentControl
+          method: POST
+          path: /
+          summary: Create payment control for an order
+          requestBody:
+            ref: CreatePaymentControlRequest
+          responses:
+            201:
+              description: Payment control created
+              body:
+                ref: PaymentControlResponse
+            400:
+              description: Validation error
+              body:
+                ref: ValidationErrorResponse
+          requiredScopes:
+            - payment:write
+
+        - name: validatePayment
+          method: POST
+          path: /{paymentControlId}/validate
+          summary: Validate payment details
+          parameters:
+            - name: paymentControlId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Validation result
+              body:
+                ref: PaymentValidationResultResponse
+          requiredScopes:
+            - payment:read
+
+    - name: CreditCheck
+      path: /credit
+      operations:
+        - name: checkCredit
+          method: POST
+          path: /check
+          summary: Perform credit check for a customer
+          requestBody:
+            ref: CreditCheckRequest
+          responses:
+            200:
+              description: Credit check result
+              body:
+                ref: CreditCheckResponse
+          requiredScopes:
+            - credit:read
+
+        - name: getCreditStatus
+          method: GET
+          path: /status/{customerId}
+          summary: Get credit status for a customer
+          parameters:
+            - name: customerId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Credit status
+              body:
+                ref: CreditStatusResponse
+            404:
+              description: Customer not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - credit:read
+
+        - name: getExposure
+          method: GET
+          path: /exposure/{customerId}
+          summary: Get current credit exposure for a customer
+          parameters:
+            - name: customerId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Credit exposure
+              body:
+                ref: CreditExposureResponse
+          requiredScopes:
+            - credit:read
+
+    - name: PaymentHold
+      path: /holds
+      operations:
+        - name: getActiveHolds
+          method: GET
+          path: /active/{customerId}
+          summary: Get active payment holds for a customer
+          parameters:
+            - name: customerId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Active holds
+              body:
+                ref: PaymentHoldListResponse
+          requiredScopes:
+            - payment:read
+
+        - name: applyHold
+          method: POST
+          path: /
+          summary: Apply a payment hold
+          requestBody:
+            ref: ApplyHoldRequest
+          responses:
+            201:
+              description: Hold applied
+              body:
+                ref: PaymentHoldResponse
+          requiredScopes:
+            - hold:manage
+
+        - name: releaseHold
+          method: POST
+          path: /{holdId}/release
+          summary: Release a payment hold
+          parameters:
+            - name: holdId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: ReleaseHoldRequest
+          responses:
+            200:
+              description: Hold released
+              body:
+                ref: PaymentHoldResponse
+            400:
+              description: Hold cannot be released
+              body:
+                ref: ValidationErrorResponse
+          requiredScopes:
+            - hold:manage
+
+    - name: PaymentTerms
+      path: /terms
+      operations:
+        - name: getPaymentTerms
+          method: GET
+          path: /{paymentTermsId}
+          summary: Get payment terms by ID
+          parameters:
+            - name: paymentTermsId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Payment terms
+              body:
+                ref: PaymentTermsResponse
+            404:
+              description: Payment terms not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - payment:read
+
+        - name: getPaymentTermsByCode
+          method: GET
+          path: /by-code/{code}
+          summary: Get payment terms by code
+          parameters:
+            - name: code
+              in: path
+              type: string
+              required: true
+          responses:
+            200:
+              description: Payment terms
+              body:
+                ref: PaymentTermsResponse
+            404:
+              description: Payment terms not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - payment:read
+
+        - name: getCustomerPaymentTerms
+          method: GET
+          path: /by-customer/{customerId}
+          summary: Get available payment terms for a customer
+          parameters:
+            - name: customerId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Available payment terms
+              body:
+                ref: PaymentTermsListResponse
+          requiredScopes:
+            - payment:read
+
+        - name: getActivePaymentTerms
+          method: GET
+          path: /active
+          summary: Get all active payment terms
+          responses:
+            200:
+              description: Active payment terms
+              body:
+                ref: PaymentTermsListResponse
+          requiredScopes:
+            - payment:read
+
+    - name: PaymentOverride
+      path: /overrides
+      operations:
+        - name: applyOverride
+          method: POST
+          path: /
+          summary: Apply a payment override
+          requestBody:
+            ref: ApplyOverrideRequest
+          responses:
+            201:
+              description: Override applied
+              body:
+                ref: PaymentOverrideResponse
+          requiredScopes:
+            - credit:override
+
+        - name: getOverridesByControl
+          method: GET
+          path: /by-control/{paymentControlId}
+          summary: Get overrides for a payment control
+          parameters:
+            - name: paymentControlId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Overrides
+              body:
+                ref: PaymentOverrideListResponse
+          requiredScopes:
+            - payment:read
+
+  dtos:
+    requests:
+      - name: CreatePaymentControlRequest
+        fields:
+          - name: orderId
+            type: string
+            format: uuid
+            required: true
+          - name: customerId
+            type: string
+            format: uuid
+            required: true
+          - name: billToId
+            type: string
+            format: uuid
+            required: true
+          - name: paymentTermsId
+            type: string
+            format: uuid
+            required: true
+          - name: orderTotal
+            type: number
+            required: true
+
+      - name: CreditCheckRequest
+        fields:
+          - name: customerId
+            type: string
+            format: uuid
+            required: true
+          - name: orderAmount
+            type: number
+            required: true
+
+      - name: ApplyHoldRequest
+        fields:
+          - name: paymentControlId
+            type: string
+            format: uuid
+            required: true
+          - name: holdType
+            type: string
+            enum: [credit-limit-exceeded, past-due-balance, new-customer-review, fraud-review, manual-hold, payment-dispute]
+            required: true
+          - name: reason
+            type: string
+            required: true
+            minLength: 10
+            maxLength: 500
+          - name: severity
+            type: string
+            enum: [soft, hard]
+            required: true
+
+      - name: ReleaseHoldRequest
+        fields:
+          - name: releaseNotes
+            type: string
+            required: false
+            maxLength: 500
+
+      - name: ApplyOverrideRequest
+        fields:
+          - name: paymentControlId
+            type: string
+            format: uuid
+            required: true
+          - name: overrideType
+            type: string
+            enum: [credit-limit, payment-terms, hold-release, discount]
+            required: true
+          - name: originalValue
+            type: string
+            required: true
+          - name: overrideValue
+            type: string
+            required: true
+          - name: reason
+            type: string
+            required: true
+            minLength: 10
+            maxLength: 500
+
+    responses:
+      - name: PaymentControlResponse
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: orderId
+            type: string
+            format: uuid
+          - name: customerId
+            type: string
+            format: uuid
+          - name: billToId
+            type: string
+            format: uuid
+          - name: billingAccountId
+            type: string
+            format: uuid
+          - name: paymentTermsId
+            type: string
+            format: uuid
+          - name: paymentTermsCode
+            type: string
+          - name: creditStatus
+            type: string
+          - name: creditLimit
+            type: number
+          - name: creditExposure
+            type: number
+          - name: availableCredit
+            type: number
+          - name: orderTotal
+            type: number
+          - name: holds
+            type: array
+            items:
+              ref: PaymentHoldResponse
+          - name: overrides
+            type: array
+            items:
+              ref: PaymentOverrideResponse
+          - name: status
+            type: string
+          - name: validatedAt
+            type: string
+            format: date-time
+          - name: createdAt
+            type: string
+            format: date-time
+          - name: updatedAt
+            type: string
+            format: date-time
+
+      - name: PaymentValidationResultResponse
+        fields:
+          - name: paymentControlId
+            type: string
+            format: uuid
+          - name: isValid
+            type: boolean
+          - name: creditPassed
+            type: boolean
+          - name: termsValid
+            type: boolean
+          - name: holdsPresent
+            type: boolean
+          - name: requiresApproval
+            type: boolean
+          - name: errors
+            type: array
+            items:
+              ref: PaymentValidationErrorOutput
+          - name: warnings
+            type: array
+            items:
+              ref: PaymentValidationWarningOutput
+
+      - name: CreditCheckResponse
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: customerId
+            type: string
+            format: uuid
+          - name: checkType
+            type: string
+          - name: result
+            type: string
+            enum: [approved, declined, review-required, error]
+          - name: creditLimit
+            type: number
+          - name: currentExposure
+            type: number
+          - name: orderAmount
+            type: number
+          - name: availableCredit
+            type: number
+          - name: checkedAt
+            type: string
+            format: date-time
+          - name: source
+            type: string
+
+      - name: CreditStatusResponse
+        fields:
+          - name: customerId
+            type: string
+            format: uuid
+          - name: status
+            type: string
+            enum: [good-standing, credit-hold, over-limit, new-customer, cash-only, suspended]
+          - name: creditLimit
+            type: number
+          - name: currentExposure
+            type: number
+          - name: availableCredit
+            type: number
+          - name: lastCheckAt
+            type: string
+            format: date-time
+
+      - name: CreditExposureResponse
+        fields:
+          - name: customerId
+            type: string
+            format: uuid
+          - name: totalExposure
+            type: number
+          - name: openOrdersExposure
+            type: number
+          - name: unpaidInvoicesExposure
+            type: number
+          - name: creditLimit
+            type: number
+          - name: availableCredit
+            type: number
+          - name: calculatedAt
+            type: string
+            format: date-time
+
+      - name: PaymentHoldResponse
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: paymentControlId
+            type: string
+            format: uuid
+          - name: holdType
+            type: string
+          - name: reason
+            type: string
+          - name: severity
+            type: string
+          - name: blocksRelease
+            type: boolean
+          - name: appliedAt
+            type: string
+            format: date-time
+          - name: appliedBy
+            type: string
+          - name: releasedAt
+            type: string
+            format: date-time
+          - name: releasedBy
+            type: string
+          - name: releaseNotes
+            type: string
+
+      - name: PaymentHoldListResponse
+        fields:
+          - name: items
+            type: array
+            items:
+              ref: PaymentHoldResponse
+          - name: total
+            type: integer
+
+      - name: PaymentTermsResponse
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: code
+            type: string
+          - name: description
+            type: string
+          - name: netDays
+            type: integer
+          - name: discountPercent
+            type: number
+          - name: discountDays
+            type: integer
+          - name: isActive
+            type: boolean
+          - name: requiresApproval
+            type: boolean
+          - name: effectiveFrom
+            type: string
+            format: date
+          - name: effectiveTo
+            type: string
+            format: date
+
+      - name: PaymentTermsListResponse
+        fields:
+          - name: items
+            type: array
+            items:
+              ref: PaymentTermsResponse
+
+      - name: PaymentOverrideResponse
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: paymentControlId
+            type: string
+            format: uuid
+          - name: overrideType
+            type: string
+          - name: originalValue
+            type: string
+          - name: overrideValue
+            type: string
+          - name: reason
+            type: string
+          - name: approvedBy
+            type: string
+          - name: approvedAt
+            type: string
+            format: date-time
+          - name: expiresAt
+            type: string
+            format: date-time
+
+      - name: PaymentOverrideListResponse
+        fields:
+          - name: items
+            type: array
+            items:
+              ref: PaymentOverrideResponse
+
+      - name: PaymentValidationErrorOutput
+        fields:
+          - name: code
+            type: string
+          - name: message
+            type: string
+          - name: field
+            type: string
+          - name: blocksSubmission
+            type: boolean
+
+      - name: PaymentValidationWarningOutput
+        fields:
+          - name: code
+            type: string
+          - name: message
+            type: string
+
+  errorCodes:
+    - code: PAYMENT_CONTROL_NOT_FOUND
+      httpStatus: 404
+      message: Payment control with the specified ID was not found
+    - code: CUSTOMER_NOT_FOUND
+      httpStatus: 404
+      message: Customer with the specified ID was not found
+    - code: PAYMENT_TERMS_NOT_FOUND
+      httpStatus: 404
+      message: Payment terms with the specified ID/code was not found
+    - code: HOLD_NOT_FOUND
+      httpStatus: 404
+      message: Payment hold with the specified ID was not found
+    - code: HOLD_CANNOT_BE_RELEASED
+      httpStatus: 400
+      message: Hold cannot be released due to current status
+    - code: CREDIT_CHECK_FAILED
+      httpStatus: 502
+      message: Credit check failed due to external service error
+    - code: OVERRIDE_NOT_AUTHORIZED
+      httpStatus: 403
+      message: User is not authorized to apply this override

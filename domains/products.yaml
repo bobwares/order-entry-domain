@@ -1,12 +1,13 @@
 # App: order-entry-domain
 # File: domains/products.yaml
-# Version: 0.1.0
-# Turns: 19
+# Version: 0.2.0
+# Turns: 19, T002
 # Author: AI Coding Agent (Claude Opus 4.5)
-# Date: 2026-03-21T20:10:08Z
+# Date: 2026-03-24T22:03:08Z
 # Description: Products bounded context DSL definition aligned with schema.org/Product
 # Log:
 # 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+# T002, 0.2.0, 2026/03/24, 05:03 PM, Claude Opus 4.5
 
 kind: BoundedContext
 apiVersion: app-dsl/v1
@@ -16,8 +17,39 @@ metadata:
     Product Catalog / Sellable Product Context owning the canonical representation
     of sellable products used during order entry. Maps to schema.org/Product.
   status: draft
+  classification: supporting-domain
 
 spec:
+  terms:
+    - name: Product
+      definition: A sellable item in the catalog that can be ordered
+      aliases: [Item, Article, SKU]
+    - name: SKU
+      definition: Stock Keeping Unit - unique identifier for a product variant
+      aliases: [Item Number, Part Number]
+    - name: Sellable
+      definition: A product that is active and available for ordering
+    - name: Offer
+      definition: Commercial terms (price, availability) for a product
+    - name: Restriction
+      definition: A policy that limits product availability to certain customers, channels, or regions
+    - name: Catalog
+      definition: The collection of all products available for order entry
+
+  actors:
+    - name: ProductBrowser
+      description: User searching and viewing products during order entry
+      capabilities:
+        - search-products
+        - view-product-details
+        - check-availability
+    - name: CatalogManager
+      description: Administrative user managing product data
+      capabilities:
+        - create-product
+        - update-product
+        - set-restrictions
+        - manage-media
   schemaAlignment:
     standard: schema.org/Product
     mappedFields:

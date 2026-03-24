@@ -1,0 +1,24 @@
+{
+  "turnId": "T001",
+  "createdAt": "2026-03-24T21:39:13Z",
+  "outputs": [
+    {
+      "path": "docs/ddd-order_entry_system.md",
+      "type": "documentation",
+      "description": "Comprehensive DDD document reverse-engineered from DSL",
+      "sha256": "7eacffb73b6aa70f1ac713f17caaeacc797e0bf4e95ce125c38855d913bb2ed8"
+    }
+  ],
+  "execution": {
+    "tracePath": "./ai/agentic-pipeline/turns/turn-T001/execution_trace.json",
+    "skillsExecuted": ["session-start", "turn-end"],
+    "agentsExecuted": ["claude"]
+  },
+  "artifacts": [
+    "turn_context.md",
+    "execution_trace.json",
+    "pull_request.md",
+    "adr.md",
+    "manifest.json"
+  ]
+}

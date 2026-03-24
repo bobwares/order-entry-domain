@@ -1,0 +1,84 @@
+{
+  "turnId": "T002",
+  "version": "1.0.0",
+  "generatedAt": "2026-03-24T22:11:39Z",
+  "execution": {
+    "tracePath": "./ai/agentic-pipeline/turns/turn-T002/execution_trace.json",
+    "skillsExecuted": ["session-start", "turn-init", "turn-end"],
+    "agentsExecuted": ["claude"]
+  },
+  "outputs": {
+    "newFiles": [
+      {
+        "path": "backends/payment.yaml",
+        "description": "Payment context REST API definition",
+        "sha256": "d7acfc159a12588ab4174118ed53b890c43f2965566cd3fb3c185e1703f06abb"
+      },
+      {
+        "path": "docs/dsl-gap-analysis-order_entry_system.md",
+        "description": "Gap analysis between DSL and DDD",
+        "sha256": "3674d2ef88f8bab405c75b9d8cf7c7ccb8f355a8cec043649fb9b50bee63d6b5"
+      },
+      {
+        "path": "docs/dsl-to-ddd-mapping-order_entry_system.md",
+        "description": "DSL-to-DDD traceability mapping",
+        "sha256": "e183f92db2ae9cec16b04dfee78e971170a8563af1b1496287dcff113283bf3e"
+      }
+    ],
+    "modifiedFiles": [
+      {
+        "path": "domains/orders.yaml",
+        "changes": "Added terms, actors, workflows, rules, stateMachines, classification",
+        "sha256": "d7ac44693a0096257a5143a32c7cd01ae076e4d744db99ffc7f264513f5ce0b1"
+      },
+      {
+        "path": "domains/customer-profile.yaml",
+        "changes": "Added terms, actors, workflows, classification",
+        "sha256": "c884ed85f05504ab4de33d86ec4ab74c571e4fca2b38d613ab939cdd0b24654a"
+      },
+      {
+        "path": "domains/products.yaml",
+        "changes": "Added terms, actors, classification",
+        "sha256": "ed0468f64dd5f841a4146efb2d4d49d25b8ad9084c4e161302063c68ecf53dc8"
+      },
+      {
+        "path": "domains/inventory.yaml",
+        "changes": "Added terms, actors, AllocationStatusMachine, classification",
+        "sha256": "d07fcf18742f98e4a8846a04ad96e36d50ef8747c8d7db823c1e433725daed05"
+      },
+      {
+        "path": "domains/shipping.yaml",
+        "changes": "Added terms, actors, classification",
+        "sha256": "3d8962b25c810f6e332198f92fa5b37b87f1bc447cfbd3739184d88fe86c984b"
+      },
+      {
+        "path": "domains/payment.yaml",
+        "changes": "Added terms, actors, classification",
+        "sha256": "caa7cc31aa892e817685d721fd88147eb9daa362377b765e8fdbbf2e141406f7"
+      },
+      {
+        "path": "system.yaml",
+        "changes": "Added actors section",
+        "sha256": "0874108d2627627850ad84914d95cccd5770277c15b794e973abb4d23f62d220"
+      }
+    ],
+    "turnArtifacts": [
+      {
+        "path": "ai/agentic-pipeline/turns/turn-T002/turn_context.md",
+        "sha256": "59dc30c03b2ccc85c967e1539658b43e4e50be82ae14e483c46e4930c816185d"
+      },
+      {
+        "path": "ai/agentic-pipeline/turns/turn-T002/execution_trace.json",
+        "sha256": "6beed035a2a826bbaaa7308a0f1352dd41d3ec4b7148ac91856bfccc53e65912"
+      },
+      {
+        "path": "ai/agentic-pipeline/turns/turn-T002/pull_request.md",
+        "sha256": "3a6f14704005baed13d46ada816fecbf5eb12343fe932facc83751fb4748f2b3"
+      },
+      {
+        "path": "ai/agentic-pipeline/turns/turn-T002/adr.md",
+        "sha256": "6ca8323cb02a49ab7e3559724194fcee7d4105d1fee2e8d16a4c1cc833969690"
+      }
+    ]
+  }
+}

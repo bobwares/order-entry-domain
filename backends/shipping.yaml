@@ -1,0 +1,1038 @@
+# App: order-entry-domain
+# File: backends/shipping.yaml
+# Version: 0.1.0
+# Turns: T001
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-21T12:00:00Z
+# Description: Backend API definition for Shipping bounded context
+# Log:
+# T001, 0.1.0, 2026/03/21, 12:00 PM, Claude Opus 4.5
+
+kind: Backend
+apiVersion: app-dsl/v1
+metadata:
+  name: shipping-api
+  description: REST API for Shipping management
+  version: 1.0.0
+  basePath: /api/v1/shipping
+  boundedContext: shipping
+
+spec:
+  authentication:
+    type: bearer
+    scopes:
+      - shipping:read
+      - shipping:write
+      - shipping:admin
+
+  resources:
+    - name: AddressValidation
+      path: /addresses
+      operations:
+        - name: validateAddress
+          method: POST
+          path: /validate
+          summary: Validate and standardize an address
+          requestBody:
+            ref: ValidateAddressRequest
+          responses:
+            200:
+              description: Validation result
+              body:
+                ref: AddressValidationResponse
+          requiredScopes:
+            - shipping:read
+
+        - name: suggestCorrections
+          method: POST
+          path: /suggest
+          summary: Get address correction suggestions
+          requestBody:
+            ref: ValidateAddressRequest
+          responses:
+            200:
+              description: Suggested corrections
+              body:
+                ref: AddressSuggestionsResponse
+          requiredScopes:
+            - shipping:read
+
+    - name: ShipmentPlan
+      path: /plans
+      operations:
+        - name: createShipmentPlan
+          method: POST
+          path: /
+          summary: Create a shipment plan for an order
+          requestBody:
+            ref: CreateShipmentPlanRequest
+          responses:
+            201:
+              description: Shipment plan created
+              body:
+                ref: ShipmentPlanResponse
+            400:
+              description: Validation error
+              body:
+                ref: ValidationErrorResponse
+          requiredScopes:
+            - shipping:write
+
+        - name: getShipmentPlan
+          method: GET
+          path: /{shipmentPlanId}
+          summary: Get shipment plan by ID
+          parameters:
+            - name: shipmentPlanId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Shipment plan found
+              body:
+                ref: ShipmentPlanResponse
+            404:
+              description: Shipment plan not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - shipping:read
+
+        - name: getShipmentPlanByOrder
+          method: GET
+          path: /by-order/{orderId}
+          summary: Get shipment plan for an order
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Shipment plan found
+              body:
+                ref: ShipmentPlanResponse
+            404:
+              description: Shipment plan not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - shipping:read
+
+        - name: updateShipmentPlan
+          method: PUT
+          path: /{shipmentPlanId}
+          summary: Update shipment plan details
+          parameters:
+            - name: shipmentPlanId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: UpdateShipmentPlanRequest
+          responses:
+            200:
+              description: Shipment plan updated
+              body:
+                ref: ShipmentPlanResponse
+          requiredScopes:
+            - shipping:write
+
+        - name: setCarrier
+          method: POST
+          path: /{shipmentPlanId}/carrier
+          summary: Select carrier for shipment
+          parameters:
+            - name: shipmentPlanId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: SetCarrierRequest
+          responses:
+            200:
+              description: Carrier set
+              body:
+                ref: ShipmentPlanResponse
+          requiredScopes:
+            - shipping:write
+
+        - name: setDeliveryDates
+          method: POST
+          path: /{shipmentPlanId}/delivery-dates
+          summary: Set requested delivery dates
+          parameters:
+            - name: shipmentPlanId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: SetDeliveryDatesRequest
+          responses:
+            200:
+              description: Dates set
+              body:
+                ref: ShipmentPlanResponse
+          requiredScopes:
+            - shipping:write
+
+        - name: addSpecialHandling
+          method: POST
+          path: /{shipmentPlanId}/special-handling
+          summary: Add special handling requirements
+          parameters:
+            - name: shipmentPlanId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: AddSpecialHandlingRequest
+          responses:
+            200:
+              description: Special handling added
+              body:
+                ref: ShipmentPlanResponse
+          requiredScopes:
+            - shipping:write
+
+        - name: validateShipment
+          method: POST
+          path: /{shipmentPlanId}/validate
+          summary: Validate shipment plan for order submission
+          parameters:
+            - name: shipmentPlanId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Validation result
+              body:
+                ref: ShippingValidationResponse
+          requiredScopes:
+            - shipping:read
+
+    - name: ShippingOptions
+      path: /options
+      operations:
+        - name: getAvailableOptions
+          method: POST
+          path: /available
+          summary: Get available shipping options for a shipment
+          requestBody:
+            ref: GetShippingOptionsRequest
+          responses:
+            200:
+              description: Available options
+              body:
+                ref: ShippingOptionsResponse
+          requiredScopes:
+            - shipping:read
+
+        - name: getQuotes
+          method: POST
+          path: /quotes
+          summary: Get shipping quotes for a shipment plan
+          requestBody:
+            ref: GetQuotesRequest
+          responses:
+            200:
+              description: Shipping quotes
+              body:
+                ref: ShippingQuotesResponse
+          requiredScopes:
+            - shipping:read
+
+    - name: DeliveryDates
+      path: /delivery-dates
+      operations:
+        - name: calculateDeliveryDate
+          method: POST
+          path: /calculate
+          summary: Calculate expected delivery date
+          requestBody:
+            ref: CalculateDeliveryDateRequest
+          responses:
+            200:
+              description: Calculated delivery date
+              body:
+                ref: DeliveryDateResponse
+          requiredScopes:
+            - shipping:read
+
+        - name: validateRequestedDate
+          method: POST
+          path: /validate
+          summary: Validate a requested delivery date
+          requestBody:
+            ref: ValidateDeliveryDateRequest
+          responses:
+            200:
+              description: Validation result
+              body:
+                ref: DeliveryDateValidationResponse
+          requiredScopes:
+            - shipping:read
+
+    - name: ServiceLevel
+      path: /service-levels
+      operations:
+        - name: listServiceLevels
+          method: GET
+          path: /
+          summary: List available service levels
+          parameters:
+            - name: originZip
+              in: query
+              type: string
+              required: false
+            - name: destinationZip
+              in: query
+              type: string
+              required: false
+            - name: destinationCountry
+              in: query
+              type: string
+              required: false
+          responses:
+            200:
+              description: Service level list
+              body:
+                ref: ServiceLevelListResponse
+          requiredScopes:
+            - shipping:read
+
+        - name: getServiceLevel
+          method: GET
+          path: /{code}
+          summary: Get service level by code
+          parameters:
+            - name: code
+              in: path
+              type: string
+              required: true
+          responses:
+            200:
+              description: Service level details
+              body:
+                ref: ServiceLevelResponse
+            404:
+              description: Service level not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - shipping:read
+
+    - name: FreightTerms
+      path: /freight-terms
+      operations:
+        - name: listFreightTerms
+          method: GET
+          path: /
+          summary: List available freight terms
+          responses:
+            200:
+              description: Freight terms list
+              body:
+                ref: FreightTermsListResponse
+          requiredScopes:
+            - shipping:read
+
+        - name: getFreightTermsByCustomer
+          method: GET
+          path: /by-customer/{customerId}
+          summary: Get freight terms available for a customer
+          parameters:
+            - name: customerId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Customer freight terms
+              body:
+                ref: FreightTermsListResponse
+          requiredScopes:
+            - shipping:read
+
+    - name: Restrictions
+      path: /restrictions
+      operations:
+        - name: checkRestrictions
+          method: POST
+          path: /check
+          summary: Check shipping restrictions for products to destination
+          requestBody:
+            ref: CheckRestrictionsRequest
+          responses:
+            200:
+              description: Restriction check result
+              body:
+                ref: RestrictionsCheckResponse
+          requiredScopes:
+            - shipping:read
+
+  dtos:
+    requests:
+      - name: ValidateAddressRequest
+        fields:
+          - name: addressLine1
+            type: string
+            required: true
+            maxLength: 255
+          - name: addressLine2
+            type: string
+            required: false
+            maxLength: 255
+          - name: city
+            type: string
+            required: true
+            maxLength: 100
+          - name: region
+            type: string
+            required: true
+            maxLength: 100
+          - name: postalCode
+            type: string
+            required: true
+            maxLength: 20
+          - name: country
+            type: string
+            required: true
+            maxLength: 2
+
+      - name: CreateShipmentPlanRequest
+        fields:
+          - name: orderId
+            type: string
+            format: uuid
+            required: true
+          - name: shipToAddress
+            type: object
+            ref: AddressInput
+            required: true
+          - name: serviceLevel
+            type: object
+            ref: ServiceLevelInput
+            required: true
+          - name: freightTermsCode
+            type: string
+            required: false
+          - name: requestedShipDate
+            type: string
+            format: date
+            required: false
+          - name: requestedDeliveryDate
+            type: string
+            format: date
+            required: false
+          - name: shippingInstructions
+            type: string
+            required: false
+            maxLength: 1000
+          - name: splitShipAllowed
+            type: boolean
+            required: false
+            default: true
+          - name: partialShipAllowed
+            type: boolean
+            required: false
+            default: true
+
+      - name: UpdateShipmentPlanRequest
+        fields:
+          - name: shipToAddress
+            type: object
+            ref: AddressInput
+            required: false
+          - name: shippingInstructions
+            type: string
+            required: false
+            maxLength: 1000
+          - name: splitShipAllowed
+            type: boolean
+            required: false
+          - name: partialShipAllowed
+            type: boolean
+            required: false
+
+      - name: SetCarrierRequest
+        fields:
+          - name: carrierId
+            type: string
+            required: true
+          - name: carrierName
+            type: string
+            required: true
+          - name: carrierAccountNumber
+            type: string
+            required: false
+
+      - name: SetDeliveryDatesRequest
+        fields:
+          - name: requestedShipDate
+            type: string
+            format: date
+            required: false
+          - name: requestedDeliveryDate
+            type: string
+            format: date
+            required: false
+
+      - name: AddSpecialHandlingRequest
+        fields:
+          - name: type
+            type: string
+            enum: [fragile, hazmat, temperature-controlled, oversized, signature-required, adult-signature, no-signature, hold-at-location]
+            required: true
+          - name: instructions
+            type: string
+            required: false
+            maxLength: 500
+
+      - name: GetShippingOptionsRequest
+        fields:
+          - name: originLocationId
+            type: string
+            format: uuid
+            required: true
+          - name: destinationAddress
+            type: object
+            ref: AddressInput
+            required: true
+          - name: items
+            type: array
+            items:
+              ref: ShipmentItemInput
+            required: true
+
+      - name: GetQuotesRequest
+        fields:
+          - name: shipmentPlanId
+            type: string
+            format: uuid
+            required: true
+
+      - name: CalculateDeliveryDateRequest
+        fields:
+          - name: shipDate
+            type: string
+            format: date
+            required: true
+          - name: serviceLevelCode
+            type: string
+            required: true
+          - name: destinationAddress
+            type: object
+            ref: AddressInput
+            required: true
+
+      - name: ValidateDeliveryDateRequest
+        fields:
+          - name: requestedDate
+            type: string
+            format: date
+            required: true
+          - name: serviceLevelCode
+            type: string
+            required: true
+          - name: destinationAddress
+            type: object
+            ref: AddressInput
+            required: true
+          - name: shipFromLocationId
+            type: string
+            format: uuid
+            required: false
+
+      - name: CheckRestrictionsRequest
+        fields:
+          - name: destinationAddress
+            type: object
+            ref: AddressInput
+            required: true
+          - name: productIds
+            type: array
+            items:
+              type: string
+              format: uuid
+            required: true
+
+      - name: AddressInput
+        fields:
+          - name: addressLine1
+            type: string
+            required: true
+            maxLength: 255
+          - name: addressLine2
+            type: string
+            required: false
+            maxLength: 255
+          - name: city
+            type: string
+            required: true
+            maxLength: 100
+          - name: region
+            type: string
+            required: true
+            maxLength: 100
+          - name: postalCode
+            type: string
+            required: true
+            maxLength: 20
+          - name: country
+            type: string
+            required: true
+            maxLength: 2
+
+      - name: ServiceLevelInput
+        fields:
+          - name: code
+            type: string
+            required: true
+          - name: name
+            type: string
+            required: true
+
+      - name: ShipmentItemInput
+        fields:
+          - name: productId
+            type: string
+            format: uuid
+            required: true
+          - name: quantity
+            type: integer
+            required: true
+          - name: weight
+            type: number
+            required: false
+          - name: dimensions
+            type: object
+            ref: DimensionsInput
+            required: false
+
+      - name: DimensionsInput
+        fields:
+          - name: length
+            type: number
+            required: true
+          - name: width
+            type: number
+            required: true
+          - name: height
+            type: number
+            required: true
+          - name: unit
+            type: string
+            enum: [in, cm]
+            required: true
+
+    responses:
+      - name: AddressValidationResponse
+        fields:
+          - name: isValid
+            type: boolean
+          - name: validationStatus
+            type: string
+            enum: [valid, corrected, partial, invalid, not-validated]
+          - name: validationScore
+            type: number
+          - name: originalAddress
+            type: object
+            ref: AddressOutput
+          - name: standardizedAddress
+            type: object
+            ref: AddressOutput
+          - name: corrections
+            type: array
+            items:
+              ref: AddressCorrectionOutput
+          - name: warnings
+            type: array
+            items:
+              type: string
+
+      - name: AddressSuggestionsResponse
+        fields:
+          - name: suggestions
+            type: array
+            items:
+              ref: AddressSuggestionOutput
+
+      - name: ShipmentPlanResponse
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: orderId
+            type: string
+            format: uuid
+          - name: shipToAddress
+            type: object
+            ref: AddressOutput
+          - name: validatedAddress
+            type: object
+            ref: ValidatedAddressOutput
+          - name: serviceLevel
+            type: object
+            ref: ServiceLevelOutput
+          - name: freightTerms
+            type: object
+            ref: FreightTermsOutput
+          - name: requestedShipDate
+            type: string
+            format: date
+          - name: requestedDeliveryDate
+            type: string
+            format: date
+          - name: promisedDeliveryDate
+            type: string
+            format: date
+          - name: carrier
+            type: object
+            ref: CarrierOutput
+          - name: shippingInstructions
+            type: string
+          - name: specialHandling
+            type: array
+            items:
+              ref: SpecialHandlingOutput
+          - name: splitShipAllowed
+            type: boolean
+          - name: partialShipAllowed
+            type: boolean
+          - name: status
+            type: string
+          - name: exceptions
+            type: array
+            items:
+              ref: ShippingExceptionOutput
+          - name: createdAt
+            type: string
+            format: date-time
+          - name: updatedAt
+            type: string
+            format: date-time
+
+      - name: ShippingValidationResponse
+        fields:
+          - name: shipmentPlanId
+            type: string
+            format: uuid
+          - name: isValid
+            type: boolean
+          - name: canSubmit
+            type: boolean
+          - name: errors
+            type: array
+            items:
+              ref: ValidationErrorOutput
+          - name: warnings
+            type: array
+            items:
+              ref: ValidationWarningOutput
+          - name: exceptions
+            type: array
+            items:
+              ref: ShippingExceptionOutput
+
+      - name: ShippingOptionsResponse
+        fields:
+          - name: options
+            type: array
+            items:
+              ref: ShippingOptionOutput
+
+      - name: ShippingQuotesResponse
+        fields:
+          - name: shipmentPlanId
+            type: string
+            format: uuid
+          - name: quotes
+            type: array
+            items:
+              ref: ShippingQuoteOutput
+          - name: validUntil
+            type: string
+            format: date-time
+
+      - name: DeliveryDateResponse
+        fields:
+          - name: shipDate
+            type: string
+            format: date
+          - name: estimatedDeliveryDate
+            type: string
+            format: date
+          - name: commitmentType
+            type: string
+            enum: [estimated, guaranteed, best-effort]
+          - name: confidenceLevel
+            type: string
+            enum: [high, medium, low]
+          - name: transitDays
+            type: integer
+          - name: constraints
+            type: array
+            items:
+              ref: DeliveryConstraintOutput
+
+      - name: DeliveryDateValidationResponse
+        fields:
+          - name: requestedDate
+            type: string
+            format: date
+          - name: isValid
+            type: boolean
+          - name: isFeasible
+            type: boolean
+          - name: alternativeDate
+            type: string
+            format: date
+          - name: reason
+            type: string
+          - name: constraints
+            type: array
+            items:
+              ref: DeliveryConstraintOutput
+
+      - name: ServiceLevelListResponse
+        fields:
+          - name: items
+            type: array
+            items:
+              ref: ServiceLevelResponse
+
+      - name: ServiceLevelResponse
+        fields:
+          - name: code
+            type: string
+          - name: name
+            type: string
+          - name: description
+            type: string
+          - name: transitDays
+            type: integer
+          - name: guaranteedDelivery
+            type: boolean
+
+      - name: FreightTermsListResponse
+        fields:
+          - name: items
+            type: array
+            items:
+              ref: FreightTermsOutput
+
+      - name: RestrictionsCheckResponse
+        fields:
+          - name: hasRestrictions
+            type: boolean
+          - name: canShip
+            type: boolean
+          - name: restrictions
+            type: array
+            items:
+              ref: ShippingRestrictionOutput
+
+      - name: AddressOutput
+        fields:
+          - name: addressLine1
+            type: string
+          - name: addressLine2
+            type: string
+          - name: city
+            type: string
+          - name: region
+            type: string
+          - name: postalCode
+            type: string
+          - name: country
+            type: string
+
+      - name: AddressCorrectionOutput
+        fields:
+          - name: field
+            type: string
+          - name: originalValue
+            type: string
+          - name: correctedValue
+            type: string
+
+      - name: AddressSuggestionOutput
+        fields:
+          - name: address
+            type: object
+            ref: AddressOutput
+          - name: confidence
+            type: number
+
+      - name: ValidatedAddressOutput
+        fields:
+          - name: standardizedAddress
+            type: object
+            ref: AddressOutput
+          - name: validationStatus
+            type: string
+          - name: validationScore
+            type: number
+
+      - name: ServiceLevelOutput
+        fields:
+          - name: code
+            type: string
+          - name: name
+            type: string
+          - name: transitDays
+            type: integer
+          - name: guaranteedDelivery
+            type: boolean
+
+      - name: FreightTermsOutput
+        fields:
+          - name: code
+            type: string
+          - name: description
+            type: string
+          - name: paymentResponsibility
+            type: string
+          - name: incoterms
+            type: string
+
+      - name: CarrierOutput
+        fields:
+          - name: carrierId
+            type: string
+          - name: carrierName
+            type: string
+          - name: carrierAccountNumber
+            type: string
+
+      - name: SpecialHandlingOutput
+        fields:
+          - name: type
+            type: string
+          - name: instructions
+            type: string
+
+      - name: ShippingExceptionOutput
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: exceptionType
+            type: string
+          - name: severity
+            type: string
+          - name: message
+            type: string
+          - name: blocksSubmission
+            type: boolean
+          - name: suggestedAction
+            type: string
+
+      - name: ValidationErrorOutput
+        fields:
+          - name: code
+            type: string
+          - name: message
+            type: string
+          - name: field
+            type: string
+
+      - name: ValidationWarningOutput
+        fields:
+          - name: code
+            type: string
+          - name: message
+            type: string
+
+      - name: ShippingOptionOutput
+        fields:
+          - name: carrierId
+            type: string
+          - name: carrierName
+            type: string
+          - name: serviceLevel
+            type: object
+            ref: ServiceLevelOutput
+          - name: estimatedCost
+            type: number
+          - name: currency
+            type: string
+          - name: transitDays
+            type: integer
+          - name: deliveryDate
+            type: string
+            format: date
+
+      - name: ShippingQuoteOutput
+        fields:
+          - name: carrierId
+            type: string
+          - name: carrierName
+            type: string
+          - name: serviceLevel
+            type: object
+            ref: ServiceLevelOutput
+          - name: estimatedCost
+            type: number
+          - name: currency
+            type: string
+          - name: transitDays
+            type: integer
+          - name: validUntil
+            type: string
+            format: date-time
+
+      - name: DeliveryConstraintOutput
+        fields:
+          - name: type
+            type: string
+          - name: description
+            type: string
+
+      - name: ShippingRestrictionOutput
+        fields:
+          - name: productId
+            type: string
+            format: uuid
+          - name: productName
+            type: string
+          - name: restrictionType
+            type: string
+          - name: reason
+            type: string
+          - name: blocksShipment
+            type: boolean
+
+  errorCodes:
+    - code: SHIPMENT_PLAN_NOT_FOUND
+      httpStatus: 404
+      message: Shipment plan with the specified ID was not found
+    - code: INVALID_ADDRESS
+      httpStatus: 400
+      message: The provided address could not be validated
+    - code: SERVICE_LEVEL_NOT_FOUND
+      httpStatus: 404
+      message: Service level with the specified code was not found
+    - code: SERVICE_UNAVAILABLE_FOR_DESTINATION
+      httpStatus: 400
+      message: The selected service level is not available for this destination
+    - code: DATE_INFEASIBLE
+      httpStatus: 400
+      message: The requested delivery date is not achievable
+    - code: RESTRICTED_DESTINATION
+      httpStatus: 400
+      message: Shipping to this destination is restricted
+    - code: HAZMAT_NOT_ALLOWED
+      httpStatus: 400
+      message: Hazardous materials cannot be shipped to this destination

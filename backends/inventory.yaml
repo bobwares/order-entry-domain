@@ -1,0 +1,926 @@
+# App: order-entry-domain
+# File: backends/inventory.yaml
+# Version: 0.1.0
+# Turns: T001
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-21T12:00:00Z
+# Description: Backend API definition for Inventory bounded context
+# Log:
+# T001, 0.1.0, 2026/03/21, 12:00 PM, Claude Opus 4.5
+
+kind: Backend
+apiVersion: app-dsl/v1
+metadata:
+  name: inventory-api
+  description: REST API for Inventory management
+  version: 1.0.0
+  basePath: /api/v1/inventory
+  boundedContext: inventory
+
+spec:
+  authentication:
+    type: bearer
+    scopes:
+      - inventory:read
+      - inventory:write
+      - inventory:admin
+
+  resources:
+    - name: Availability
+      path: /availability
+      operations:
+        - name: checkAvailability
+          method: POST
+          path: /check
+          summary: Check product availability
+          requestBody:
+            ref: AvailabilityCheckRequest
+          responses:
+            200:
+              description: Availability result
+              body:
+                ref: AvailabilityResponse
+          requiredScopes:
+            - inventory:read
+
+        - name: checkMultipleAvailability
+          method: POST
+          path: /check-multiple
+          summary: Check availability for multiple products
+          requestBody:
+            ref: MultipleAvailabilityCheckRequest
+          responses:
+            200:
+              description: Availability results
+              body:
+                ref: MultipleAvailabilityResponse
+          requiredScopes:
+            - inventory:read
+
+        - name: getProductAvailability
+          method: GET
+          path: /products/{productId}
+          summary: Get availability for a product across all locations
+          parameters:
+            - name: productId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Product availability
+              body:
+                ref: ProductAvailabilityResponse
+          requiredScopes:
+            - inventory:read
+
+    - name: InventoryPosition
+      path: /positions
+      operations:
+        - name: getPosition
+          method: GET
+          path: /{productId}/{locationId}
+          summary: Get inventory position for product at location
+          parameters:
+            - name: productId
+              in: path
+              type: string
+              format: uuid
+              required: true
+            - name: locationId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Inventory position
+              body:
+                ref: InventoryPositionResponse
+            404:
+              description: Position not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - inventory:read
+
+        - name: listPositionsByProduct
+          method: GET
+          path: /by-product/{productId}
+          summary: List all positions for a product
+          parameters:
+            - name: productId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Position list
+              body:
+                ref: InventoryPositionListResponse
+          requiredScopes:
+            - inventory:read
+
+        - name: listPositionsByLocation
+          method: GET
+          path: /by-location/{locationId}
+          summary: List all positions at a location
+          parameters:
+            - name: locationId
+              in: path
+              type: string
+              format: uuid
+              required: true
+            - name: page
+              in: query
+              type: integer
+              default: 1
+            - name: limit
+              in: query
+              type: integer
+              default: 50
+              max: 200
+          responses:
+            200:
+              description: Position list
+              body:
+                ref: InventoryPositionListResponse
+          requiredScopes:
+            - inventory:read
+
+        - name: updatePosition
+          method: PUT
+          path: /{productId}/{locationId}
+          summary: Update inventory position
+          parameters:
+            - name: productId
+              in: path
+              type: string
+              format: uuid
+              required: true
+            - name: locationId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: UpdatePositionRequest
+          responses:
+            200:
+              description: Position updated
+              body:
+                ref: InventoryPositionResponse
+          requiredScopes:
+            - inventory:write
+
+    - name: Allocation
+      path: /allocations
+      operations:
+        - name: allocateInventory
+          method: POST
+          path: /
+          summary: Allocate inventory for an order
+          requestBody:
+            ref: AllocateInventoryRequest
+          responses:
+            201:
+              description: Inventory allocated
+              body:
+                ref: AllocationResponse
+            400:
+              description: Insufficient inventory
+              body:
+                ref: InsufficientInventoryErrorResponse
+          requiredScopes:
+            - inventory:write
+
+        - name: getAllocation
+          method: GET
+          path: /{allocationId}
+          summary: Get allocation details
+          parameters:
+            - name: allocationId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Allocation details
+              body:
+                ref: AllocationResponse
+            404:
+              description: Allocation not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - inventory:read
+
+        - name: getAllocationsByOrder
+          method: GET
+          path: /by-order/{orderId}
+          summary: Get all allocations for an order
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Allocation list
+              body:
+                ref: AllocationListResponse
+          requiredScopes:
+            - inventory:read
+
+        - name: releaseAllocation
+          method: POST
+          path: /{allocationId}/release
+          summary: Release an allocation
+          parameters:
+            - name: allocationId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Allocation released
+              body:
+                ref: AllocationResponse
+          requiredScopes:
+            - inventory:write
+
+        - name: confirmAllocation
+          method: POST
+          path: /{allocationId}/confirm
+          summary: Confirm an allocation
+          parameters:
+            - name: allocationId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Allocation confirmed
+              body:
+                ref: AllocationResponse
+          requiredScopes:
+            - inventory:write
+
+        - name: allocateForOrder
+          method: POST
+          path: /for-order
+          summary: Allocate inventory for all order lines
+          requestBody:
+            ref: AllocateForOrderRequest
+          responses:
+            200:
+              description: Allocations created
+              body:
+                ref: OrderAllocationResponse
+          requiredScopes:
+            - inventory:write
+
+        - name: releaseOrderAllocations
+          method: POST
+          path: /release-order/{orderId}
+          summary: Release all allocations for an order
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Allocations released
+              body:
+                ref: OrderAllocationResponse
+          requiredScopes:
+            - inventory:write
+
+    - name: FulfillmentLocation
+      path: /locations
+      operations:
+        - name: listLocations
+          method: GET
+          path: /
+          summary: List fulfillment locations
+          parameters:
+            - name: active
+              in: query
+              type: boolean
+              required: false
+            - name: type
+              in: query
+              type: string
+              enum: [warehouse, distribution-center, store, drop-ship, third-party]
+              required: false
+            - name: capability
+              in: query
+              type: string
+              required: false
+          responses:
+            200:
+              description: Location list
+              body:
+                ref: LocationListResponse
+          requiredScopes:
+            - inventory:read
+
+        - name: getLocation
+          method: GET
+          path: /{locationId}
+          summary: Get location details
+          parameters:
+            - name: locationId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Location details
+              body:
+                ref: LocationResponse
+            404:
+              description: Location not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - inventory:read
+
+        - name: createLocation
+          method: POST
+          path: /
+          summary: Create a fulfillment location
+          requestBody:
+            ref: CreateLocationRequest
+          responses:
+            201:
+              description: Location created
+              body:
+                ref: LocationResponse
+          requiredScopes:
+            - inventory:admin
+
+        - name: updateLocation
+          method: PUT
+          path: /{locationId}
+          summary: Update a fulfillment location
+          parameters:
+            - name: locationId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: UpdateLocationRequest
+          responses:
+            200:
+              description: Location updated
+              body:
+                ref: LocationResponse
+          requiredScopes:
+            - inventory:admin
+
+    - name: Policy
+      path: /policy
+      operations:
+        - name: evaluatePolicy
+          method: POST
+          path: /evaluate
+          summary: Evaluate inventory policy for a product
+          requestBody:
+            ref: PolicyEvaluationRequest
+          responses:
+            200:
+              description: Policy evaluation result
+              body:
+                ref: PolicyEvaluationResponse
+          requiredScopes:
+            - inventory:read
+
+        - name: checkBackorderEligibility
+          method: GET
+          path: /backorder-eligibility
+          summary: Check if product can be backordered
+          parameters:
+            - name: productId
+              in: query
+              type: string
+              format: uuid
+              required: true
+            - name: customerId
+              in: query
+              type: string
+              format: uuid
+              required: false
+          responses:
+            200:
+              description: Backorder eligibility
+              body:
+                ref: BackorderEligibilityResponse
+          requiredScopes:
+            - inventory:read
+
+  dtos:
+    requests:
+      - name: AvailabilityCheckRequest
+        fields:
+          - name: productId
+            type: string
+            format: uuid
+            required: true
+          - name: quantity
+            type: integer
+            required: true
+            minimum: 1
+          - name: requestedDate
+            type: string
+            format: date
+            required: false
+          - name: locationPreferences
+            type: array
+            items:
+              type: string
+              format: uuid
+            required: false
+
+      - name: MultipleAvailabilityCheckRequest
+        fields:
+          - name: items
+            type: array
+            items:
+              ref: AvailabilityCheckRequest
+            required: true
+            minItems: 1
+            maxItems: 100
+
+      - name: UpdatePositionRequest
+        fields:
+          - name: quantityOnHand
+            type: integer
+            required: true
+            minimum: 0
+          - name: quantityOnOrder
+            type: integer
+            required: false
+            minimum: 0
+          - name: reorderPoint
+            type: integer
+            required: false
+            minimum: 0
+          - name: backorderAllowed
+            type: boolean
+            required: false
+
+      - name: AllocateInventoryRequest
+        fields:
+          - name: productId
+            type: string
+            format: uuid
+            required: true
+          - name: quantity
+            type: integer
+            required: true
+            minimum: 1
+          - name: orderId
+            type: string
+            format: uuid
+            required: true
+          - name: orderLineId
+            type: string
+            format: uuid
+            required: true
+          - name: locationId
+            type: string
+            format: uuid
+            required: true
+          - name: expiresAt
+            type: string
+            format: date-time
+            required: false
+
+      - name: AllocateForOrderRequest
+        fields:
+          - name: orderId
+            type: string
+            format: uuid
+            required: true
+          - name: lines
+            type: array
+            items:
+              ref: OrderLineAllocationRequest
+            required: true
+
+      - name: OrderLineAllocationRequest
+        fields:
+          - name: orderLineId
+            type: string
+            format: uuid
+            required: true
+          - name: productId
+            type: string
+            format: uuid
+            required: true
+          - name: quantity
+            type: integer
+            required: true
+            minimum: 1
+          - name: preferredLocationId
+            type: string
+            format: uuid
+            required: false
+
+      - name: CreateLocationRequest
+        fields:
+          - name: name
+            type: string
+            required: true
+            maxLength: 100
+          - name: type
+            type: string
+            enum: [warehouse, distribution-center, store, drop-ship, third-party]
+            required: true
+          - name: address
+            type: object
+            ref: AddressInput
+            required: true
+          - name: capabilities
+            type: array
+            items:
+              ref: CapabilityInput
+            required: false
+          - name: isActive
+            type: boolean
+            required: false
+            default: true
+
+      - name: UpdateLocationRequest
+        fields:
+          - name: name
+            type: string
+            required: false
+            maxLength: 100
+          - name: type
+            type: string
+            enum: [warehouse, distribution-center, store, drop-ship, third-party]
+            required: false
+          - name: address
+            type: object
+            ref: AddressInput
+            required: false
+          - name: capabilities
+            type: array
+            items:
+              ref: CapabilityInput
+            required: false
+          - name: isActive
+            type: boolean
+            required: false
+
+      - name: PolicyEvaluationRequest
+        fields:
+          - name: productId
+            type: string
+            format: uuid
+            required: true
+          - name: quantity
+            type: integer
+            required: true
+            minimum: 1
+          - name: availability
+            type: object
+            ref: AvailabilityInput
+            required: true
+
+      - name: AddressInput
+        fields:
+          - name: addressLine1
+            type: string
+            required: true
+            maxLength: 255
+          - name: addressLine2
+            type: string
+            required: false
+            maxLength: 255
+          - name: city
+            type: string
+            required: true
+            maxLength: 100
+          - name: region
+            type: string
+            required: true
+            maxLength: 100
+          - name: postalCode
+            type: string
+            required: true
+            maxLength: 20
+          - name: country
+            type: string
+            required: true
+            maxLength: 2
+
+      - name: CapabilityInput
+        fields:
+          - name: type
+            type: string
+            required: true
+          - name: enabled
+            type: boolean
+            required: true
+
+      - name: AvailabilityInput
+        fields:
+          - name: availableQuantity
+            type: integer
+            required: true
+          - name: canFulfill
+            type: boolean
+            required: true
+          - name: backorderQuantity
+            type: integer
+            required: false
+
+    responses:
+      - name: AvailabilityResponse
+        fields:
+          - name: productId
+            type: string
+            format: uuid
+          - name: requestedQuantity
+            type: integer
+          - name: availableQuantity
+            type: integer
+          - name: canFulfill
+            type: boolean
+          - name: backorderQuantity
+            type: integer
+          - name: expectedDate
+            type: string
+            format: date
+          - name: locationBreakdown
+            type: array
+            items:
+              ref: LocationAvailabilityOutput
+
+      - name: MultipleAvailabilityResponse
+        fields:
+          - name: results
+            type: array
+            items:
+              ref: AvailabilityResponse
+
+      - name: ProductAvailabilityResponse
+        fields:
+          - name: productId
+            type: string
+            format: uuid
+          - name: totalAvailable
+            type: integer
+          - name: totalOnHand
+            type: integer
+          - name: totalAllocated
+            type: integer
+          - name: locations
+            type: array
+            items:
+              ref: LocationAvailabilityOutput
+
+      - name: InventoryPositionResponse
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: productId
+            type: string
+            format: uuid
+          - name: locationId
+            type: string
+            format: uuid
+          - name: locationName
+            type: string
+          - name: quantityOnHand
+            type: integer
+          - name: quantityAllocated
+            type: integer
+          - name: quantityAvailable
+            type: integer
+          - name: quantityOnOrder
+            type: integer
+          - name: reorderPoint
+            type: integer
+          - name: backorderAllowed
+            type: boolean
+          - name: lastUpdated
+            type: string
+            format: date-time
+
+      - name: InventoryPositionListResponse
+        fields:
+          - name: items
+            type: array
+            items:
+              ref: InventoryPositionResponse
+          - name: total
+            type: integer
+
+      - name: AllocationResponse
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: inventoryPositionId
+            type: string
+            format: uuid
+          - name: orderId
+            type: string
+            format: uuid
+          - name: orderLineId
+            type: string
+            format: uuid
+          - name: productId
+            type: string
+            format: uuid
+          - name: locationId
+            type: string
+            format: uuid
+          - name: quantityAllocated
+            type: integer
+          - name: status
+            type: string
+          - name: allocatedAt
+            type: string
+            format: date-time
+          - name: expiresAt
+            type: string
+            format: date-time
+
+      - name: AllocationListResponse
+        fields:
+          - name: items
+            type: array
+            items:
+              ref: AllocationResponse
+
+      - name: OrderAllocationResponse
+        fields:
+          - name: orderId
+            type: string
+            format: uuid
+          - name: allocations
+            type: array
+            items:
+              ref: AllocationResponse
+          - name: allAllocated
+            type: boolean
+          - name: constraints
+            type: array
+            items:
+              ref: ConstraintOutput
+
+      - name: LocationListResponse
+        fields:
+          - name: items
+            type: array
+            items:
+              ref: LocationResponse
+
+      - name: LocationResponse
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: name
+            type: string
+          - name: type
+            type: string
+          - name: address
+            type: object
+            ref: AddressOutput
+          - name: isActive
+            type: boolean
+          - name: capabilities
+            type: array
+            items:
+              ref: CapabilityOutput
+
+      - name: PolicyEvaluationResponse
+        fields:
+          - name: productId
+            type: string
+            format: uuid
+          - name: constraints
+            type: array
+            items:
+              ref: ConstraintOutput
+          - name: hasBlockingConstraints
+            type: boolean
+          - name: recommendations
+            type: array
+            items:
+              type: string
+
+      - name: BackorderEligibilityResponse
+        fields:
+          - name: productId
+            type: string
+            format: uuid
+          - name: canBackorder
+            type: boolean
+          - name: reason
+            type: string
+          - name: maxBackorderQuantity
+            type: integer
+          - name: expectedDate
+            type: string
+            format: date
+
+      - name: LocationAvailabilityOutput
+        fields:
+          - name: locationId
+            type: string
+            format: uuid
+          - name: locationName
+            type: string
+          - name: availableQuantity
+            type: integer
+          - name: expectedDate
+            type: string
+            format: date
+
+      - name: AddressOutput
+        fields:
+          - name: addressLine1
+            type: string
+          - name: addressLine2
+            type: string
+          - name: city
+            type: string
+          - name: region
+            type: string
+          - name: postalCode
+            type: string
+          - name: country
+            type: string
+
+      - name: CapabilityOutput
+        fields:
+          - name: type
+            type: string
+          - name: enabled
+            type: boolean
+
+      - name: ConstraintOutput
+        fields:
+          - name: type
+            type: string
+          - name: severity
+            type: string
+          - name: message
+            type: string
+          - name: blocksSubmission
+            type: boolean
+
+      - name: InsufficientInventoryErrorResponse
+        fields:
+          - name: error
+            type: string
+          - name: code
+            type: string
+          - name: productId
+            type: string
+            format: uuid
+          - name: requestedQuantity
+            type: integer
+          - name: availableQuantity
+            type: integer
+
+  errorCodes:
+    - code: POSITION_NOT_FOUND
+      httpStatus: 404
+      message: Inventory position not found for the specified product and location
+    - code: ALLOCATION_NOT_FOUND
+      httpStatus: 404
+      message: Allocation with the specified ID was not found
+    - code: INSUFFICIENT_INVENTORY
+      httpStatus: 400
+      message: Insufficient inventory to fulfill the requested quantity
+    - code: LOCATION_NOT_FOUND
+      httpStatus: 404
+      message: Fulfillment location with the specified ID was not found
+    - code: ALLOCATION_EXPIRED
+      httpStatus: 400
+      message: The allocation has expired and cannot be confirmed
+    - code: ALLOCATION_ALREADY_RELEASED
+      httpStatus: 400
+      message: The allocation has already been released
+    - code: BACKORDER_NOT_ALLOWED
+      httpStatus: 400
+      message: Backorder is not allowed for this product

@@ -1,12 +1,13 @@
 # App: order-entry-domain
 # File: domains/orders.yaml
-# Version: 0.1.0
-# Turns: 19
+# Version: 0.2.0
+# Turns: 19, T002
 # Author: AI Coding Agent (Claude Opus 4.5)
-# Date: 2026-03-21T20:10:08Z
+# Date: 2026-03-24T22:03:08Z
 # Description: Orders bounded context DSL definition - orchestration core
 # Log:
 # 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+# T002, 0.2.0, 2026/03/24, 05:03 PM, Claude Opus 4.5
 
 kind: BoundedContext
 apiVersion: app-dsl/v1
@@ -18,6 +19,7 @@ metadata:
     and auditable submission to downstream systems.
   status: draft
   isOrchestrator: true
+  classification: core-domain
 
 spec:
   aggregates:
@@ -766,3 +768,305 @@ spec:
         - name: getOrderStatus
           method: GET
           path: /orders/{orderId}/status
+
+  terms:
+    - name: Order
+      definition: A draft or submitted request from a customer to purchase products
+      aliases: [Sales Order, Purchase Request]
+
+    - name: Order Line
+      definition: A single line item within an order specifying product, quantity, and pricing
+      aliases: [Line Item, Order Item]
+
+    - name: Draft
+      definition: Order is being composed and has not yet been submitted
+      context: Order status
+
+    - name: Pending Approval
+      definition: Order requires human approval before submission can proceed
+      context: Order status
+
+    - name: Submitted
+      definition: Order has been sent to downstream systems for fulfillment
+      context: Order status
+
+    - name: Validation Result
+      definition: The outcome of order validation across all supporting modules
+      context: Cross-module validation
+
+    - name: Approval Request
+      definition: A request for human review of an order exception before submission
+      context: Approval workflow
+
+    - name: Channel
+      definition: The sales channel through which the order was placed (e.g., web, phone, EDI)
+      context: Order context
+
+  actors:
+    - name: OrderEntry
+      description: User entering or editing orders
+      capabilities:
+        - create-draft
+        - add-lines
+        - update-lines
+        - remove-lines
+        - set-shipping
+        - set-payment
+        - save-draft
+        - request-validation
+
+    - name: OrderSubmitter
+      description: User authorized to submit orders
+      capabilities:
+        - submit-order
+        - resubmit-order
+        - cancel-order
+
+    - name: Approver
+      description: User with authority to approve order exceptions
+      capabilities:
+        - view-pending-approvals
+        - approve-request
+        - reject-request
+
+  workflows:
+    - name: CreateNewOrder
+      id: WF-ORD-001
+      description: End-to-end workflow for creating and submitting a new order
+      trigger: User clicks "New Order"
+      actors:
+        - OrderEntry
+        - OrderSubmitter
+      steps:
+        - step: 1
+          name: Select Customer
+          description: Search and select customer, choose ship-to and bill-to addresses
+          command: CreateDraft
+          event: OrderCreated
+
+        - step: 2
+          name: Add Products
+          description: Search products, add to order with quantity
+          command: AddLine
+          event: OrderLineAdded
+          repeatable: true
+
+        - step: 3
+          name: Configure Shipping
+          description: Set ship-to address, requested dates, service level
+          command: SetShippingDetails
+          event: ShippingDetailsSet
+
+        - step: 4
+          name: Configure Payment
+          description: Set bill-to address, select payment terms
+          command: SetPaymentDetails
+          event: PaymentDetailsSet
+
+        - step: 5
+          name: Validate Order
+          description: Orchestrate validation across all modules
+          command: ValidateOrder
+          event: OrderValidated
+          alternateEvent: OrderValidationFailed
+
+        - step: 6
+          name: Submit Order
+          description: Submit to downstream systems
+          command: Submit
+          event: OrderSubmitted
+          alternateEvent: OrderSubmissionFailed
+          preconditions:
+            - validation-passed
+            - no-blocking-errors
+            - all-approvals-granted
+
+    - name: ApprovalWorkflow
+      id: WF-ORD-002
+      description: Workflow for handling order exceptions requiring approval
+      trigger: Order validation identifies need for approval
+      actors:
+        - Approver
+      steps:
+        - step: 1
+          name: Route for Approval
+          description: Determine approvers and create approval request
+          command: RequestApproval
+          event: ApprovalRequested
+
+        - step: 2
+          name: Review and Decide
+          description: Approver reviews order and decides
+          command: DecideApproval
+          event: ApprovalDecided
+
+        - step: 3
+          name: Resume or Revise
+          description: Order proceeds to submission or returns to draft
+          outcomes:
+            - condition: approved
+              nextWorkflow: CreateNewOrder
+              resumeAt: 6
+            - condition: rejected
+              nextWorkflow: CreateNewOrder
+              resumeAt: 2
+
+  rules:
+    - id: OR-001
+      name: valid-customer
+      description: Order must have a valid customer reference
+      scope: aggregate
+      enforcement: blocking
+
+    - id: OR-002
+      name: non-empty-lines
+      description: Submitted order must have at least one line
+      scope: submission
+      enforcement: blocking
+
+    - id: OR-003
+      name: positive-quantities
+      description: Line quantities must be positive
+      scope: aggregate
+      enforcement: blocking
+
+    - id: OR-004
+      name: valid-totals
+      description: Order totals must be calculated correctly (grandTotal = subtotal + taxTotal + shippingTotal)
+      scope: aggregate
+      enforcement: blocking
+
+    - id: OR-005
+      name: submission-requirements
+      description: Order cannot be submitted with blocking validation errors
+      scope: submission
+      enforcement: blocking
+
+    - id: OR-006
+      name: approval-completion
+      description: All required approvals must be granted before submission
+      scope: submission
+      enforcement: blocking
+
+    - id: OR-007
+      name: cancellation-eligibility
+      description: Submitted or acknowledged orders cannot be cancelled
+      scope: command
+      enforcement: blocking
+
+  stateMachines:
+    - name: OrderStatusMachine
+      entity: Order
+      field: status
+      initialState: draft
+      states:
+        - name: draft
+          description: Order is being composed
+
+        - name: validation-failed
+          description: Order failed validation
+
+        - name: pending-approval
+          description: Order awaiting approval decision
+
+        - name: approved
+          description: All approvals granted
+
+        - name: submitted
+          description: Order sent to downstream systems
+
+        - name: submission-failed
+          description: Submission to ERP failed
+
+        - name: acknowledged
+          description: ERP confirmed receipt
+
+        - name: cancelled
+          description: Order was cancelled
+
+        - name: resubmitted
+          description: Order resubmitted after failure
+
+      transitions:
+        - from: draft
+          to: validation-failed
+          trigger: validation-fails
+          command: ValidateOrder
+
+        - from: draft
+          to: pending-approval
+          trigger: approvals-required
+          command: RequestApproval
+
+        - from: draft
+          to: submitted
+          trigger: direct-submit
+          command: Submit
+          guard: no-approvals-required AND validation-passed
+
+        - from: validation-failed
+          to: draft
+          trigger: user-corrects
+          command: UpdateLine
+
+        - from: pending-approval
+          to: approved
+          trigger: all-approvals-granted
+          command: DecideApproval
+
+        - from: pending-approval
+          to: draft
+          trigger: approval-rejected
+          command: DecideApproval
+
+        - from: approved
+          to: submitted
+          command: Submit
+
+        - from: submitted
+          to: acknowledged
+          trigger: erp-confirms
+
+        - from: submitted
+          to: submission-failed
+          trigger: erp-error
+
+        - from: submission-failed
+          to: resubmitted
+          command: Resubmit
+
+        - from: [draft, validation-failed, pending-approval, approved, submission-failed]
+          to: cancelled
+          command: Cancel
+
+    - name: ApprovalStatusMachine
+      entity: ApprovalRequest
+      field: status
+      initialState: pending
+      states:
+        - name: pending
+          description: Awaiting decision
+
+        - name: approved
+          description: Request approved
+
+        - name: rejected
+          description: Request rejected
+
+        - name: expired
+          description: Request timed out
+
+      transitions:
+        - from: pending
+          to: approved
+          command: DecideApproval
+          guard: decision = approved
+
+        - from: pending
+          to: rejected
+          command: DecideApproval
+          guard: decision = rejected
+
+        - from: pending
+          to: expired
+          trigger: timeout

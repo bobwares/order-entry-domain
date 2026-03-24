@@ -1,12 +1,13 @@
 # App: order-entry-domain
 # File: domains/customer-profile.yaml
-# Version: 0.1.0
-# Turns: 19
+# Version: 0.2.0
+# Turns: 19, T002
 # Author: AI Coding Agent (Claude Opus 4.5)
-# Date: 2026-03-21T20:10:08Z
+# Date: 2026-03-24T22:03:08Z
 # Description: Customer Profile bounded context DSL definition
 # Log:
 # 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+# T002, 0.2.0, 2026/03/24, 05:03 PM, Claude Opus 4.5
 
 kind: BoundedContext
 apiVersion: app-dsl/v1
@@ -17,8 +18,92 @@ metadata:
     related to customer identity, personal information, preferences, addresses,
     stored payment instruments, and profile-level history visibility.
   status: draft
+  classification: supporting-domain
 
 spec:
+  terms:
+    - name: Customer
+      definition: A person or organization with an account in the order entry system
+      aliases: [Account Holder, User]
+    - name: Sold-To
+      definition: The customer entity responsible for the purchase agreement
+      aliases: [Purchasing Party]
+    - name: Ship-To
+      definition: The address where ordered goods are delivered
+      aliases: [Delivery Address, Shipping Address]
+    - name: Bill-To
+      definition: The address to which invoices are sent
+      aliases: [Billing Address, Invoice Address]
+    - name: Profile
+      definition: The collection of customer identity, preferences, and contact information
+    - name: Address
+      definition: A postal location associated with a customer for shipping or billing purposes
+
+  actors:
+    - name: ProfileOwner
+      description: Customer managing their own profile
+      capabilities:
+        - view-profile
+        - update-personal-details
+        - manage-addresses
+        - update-preferences
+        - request-deletion
+    - name: ProfileManager
+      description: Customer service user managing customer profiles
+      capabilities:
+        - view-any-profile
+        - update-any-profile
+        - deactivate-customer
+        - reactivate-customer
+
+  workflows:
+    - name: CustomerRegistration
+      id: WF-CP-001
+      description: Self-service customer registration flow
+      actor: NewSelfServiceCustomer
+      trigger: User initiates registration from landing page
+      steps:
+        - name: Enter Registration Details
+          command: RegisterNewCustomer
+          input: [fullName, email, phone, password]
+        - name: Verify Email
+          description: System sends verification email, user clicks link
+          event: CustomerRegistered
+        - name: Complete Profile Setup
+          command: ChangePersonalDetails
+          input: [dateOfBirth, gender, preferredLanguage]
+          optional: true
+        - name: Add First Address
+          command: AddAddress
+          input: [postalAddress, addressType]
+          optional: true
+      outcome: Customer account is active and ready for order placement
+      postconditions:
+        - Customer status is active or pending-verification
+        - At least email contact is validated
+
+    - name: CustomerLogin
+      id: WF-CP-002
+      description: Authentication workflow for existing customers
+      actor: RegisteredCustomer
+      trigger: User navigates to login page
+      steps:
+        - name: Enter Credentials
+          description: User provides email and password
+          input: [email, password]
+        - name: Authenticate
+          service: AuthenticationService.authenticate
+          output: AuthenticationResult
+        - name: MFA Verification
+          service: AuthenticationService.verifyMfa
+          condition: MFA is enabled for customer
+          input: [mfaCode]
+        - name: Session Created
+          description: System creates authenticated session
+      outcome: User is authenticated and directed to home or intended destination
+      postconditions:
+        - Valid session token issued
+        - Last login timestamp updated
   aggregates:
     - name: Customer
       root: true
