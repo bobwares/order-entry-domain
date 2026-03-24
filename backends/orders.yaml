@@ -1,0 +1,1264 @@
+# App: order-entry-domain
+# File: backends/orders.yaml
+# Version: 0.1.0
+# Turns: T001
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-21T12:00:00Z
+# Description: Backend API definition for Orders bounded context
+# Log:
+# T001, 0.1.0, 2026/03/21, 12:00 PM, Claude Opus 4.5
+
+kind: Backend
+apiVersion: app-dsl/v1
+metadata:
+  name: orders-api
+  description: REST API for Order management - the orchestration core
+  version: 1.0.0
+  basePath: /api/v1/orders
+  boundedContext: orders
+
+spec:
+  authentication:
+    type: bearer
+    scopes:
+      - order:read
+      - order:write
+      - order:submit
+      - order:approve
+      - order:admin
+
+  resources:
+    - name: Order
+      path: /
+      operations:
+        - name: createOrder
+          method: POST
+          path: /
+          summary: Create a new draft order
+          requestBody:
+            ref: CreateOrderRequest
+          responses:
+            201:
+              description: Order created successfully
+              body:
+                ref: OrderResponse
+            400:
+              description: Validation error
+              body:
+                ref: ValidationErrorResponse
+          requiredScopes:
+            - order:write
+
+        - name: getOrder
+          method: GET
+          path: /{orderId}
+          summary: Get order by ID
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Order found
+              body:
+                ref: OrderResponse
+            404:
+              description: Order not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - order:read
+
+        - name: getOrderByNumber
+          method: GET
+          path: /by-number/{orderNumber}
+          summary: Get order by order number
+          parameters:
+            - name: orderNumber
+              in: path
+              type: string
+              required: true
+          responses:
+            200:
+              description: Order found
+              body:
+                ref: OrderResponse
+            404:
+              description: Order not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - order:read
+
+        - name: updateOrder
+          method: PUT
+          path: /{orderId}
+          summary: Update order details
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: UpdateOrderRequest
+          responses:
+            200:
+              description: Order updated
+              body:
+                ref: OrderResponse
+            400:
+              description: Validation error or order not editable
+              body:
+                ref: ValidationErrorResponse
+          requiredScopes:
+            - order:write
+
+        - name: searchOrders
+          method: GET
+          path: /search
+          summary: Search orders
+          parameters:
+            - name: customerId
+              in: query
+              type: string
+              format: uuid
+              required: false
+            - name: status
+              in: query
+              type: array
+              items:
+                type: string
+                enum: [draft, validation-failed, pending-approval, approved, submitted, submission-failed, acknowledged, cancelled, resubmitted]
+              required: false
+            - name: orderType
+              in: query
+              type: string
+              enum: [standard, rush, scheduled, blanket, return]
+              required: false
+            - name: customerPO
+              in: query
+              type: string
+              required: false
+            - name: createdFrom
+              in: query
+              type: string
+              format: date
+              required: false
+            - name: createdTo
+              in: query
+              type: string
+              format: date
+              required: false
+            - name: submittedFrom
+              in: query
+              type: string
+              format: date
+              required: false
+            - name: submittedTo
+              in: query
+              type: string
+              format: date
+              required: false
+            - name: minTotal
+              in: query
+              type: number
+              required: false
+            - name: maxTotal
+              in: query
+              type: number
+              required: false
+            - name: sort
+              in: query
+              type: string
+              enum: [createdAt, submittedAt, grandTotal, orderNumber]
+              default: createdAt
+            - name: order
+              in: query
+              type: string
+              enum: [asc, desc]
+              default: desc
+            - name: page
+              in: query
+              type: integer
+              default: 1
+            - name: limit
+              in: query
+              type: integer
+              default: 20
+              max: 100
+          responses:
+            200:
+              description: Search results
+              body:
+                ref: OrderSearchResponse
+          requiredScopes:
+            - order:read
+
+        - name: getCustomerOrders
+          method: GET
+          path: /by-customer/{customerId}
+          summary: Get orders for a customer
+          parameters:
+            - name: customerId
+              in: path
+              type: string
+              format: uuid
+              required: true
+            - name: status
+              in: query
+              type: array
+              items:
+                type: string
+              required: false
+            - name: page
+              in: query
+              type: integer
+              default: 1
+            - name: limit
+              in: query
+              type: integer
+              default: 20
+          responses:
+            200:
+              description: Customer orders
+              body:
+                ref: OrderSearchResponse
+          requiredScopes:
+            - order:read
+
+    - name: OrderLine
+      path: /{orderId}/lines
+      operations:
+        - name: addLine
+          method: POST
+          path: /
+          summary: Add a line to the order
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: AddOrderLineRequest
+          responses:
+            201:
+              description: Line added
+              body:
+                ref: OrderLineResponse
+            400:
+              description: Validation error
+              body:
+                ref: ValidationErrorResponse
+          requiredScopes:
+            - order:write
+
+        - name: updateLine
+          method: PUT
+          path: /{lineId}
+          summary: Update an order line
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+            - name: lineId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: UpdateOrderLineRequest
+          responses:
+            200:
+              description: Line updated
+              body:
+                ref: OrderLineResponse
+            404:
+              description: Line not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - order:write
+
+        - name: removeLine
+          method: DELETE
+          path: /{lineId}
+          summary: Remove a line from the order
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+            - name: lineId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            204:
+              description: Line removed
+            404:
+              description: Line not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - order:write
+
+    - name: OrderShipping
+      path: /{orderId}/shipping
+      operations:
+        - name: setShippingDetails
+          method: PUT
+          path: /
+          summary: Set shipping details for the order
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: SetShippingDetailsRequest
+          responses:
+            200:
+              description: Shipping details set
+              body:
+                ref: OrderResponse
+          requiredScopes:
+            - order:write
+
+    - name: OrderPayment
+      path: /{orderId}/payment
+      operations:
+        - name: setPaymentDetails
+          method: PUT
+          path: /
+          summary: Set payment details for the order
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: SetPaymentDetailsRequest
+          responses:
+            200:
+              description: Payment details set
+              body:
+                ref: OrderResponse
+          requiredScopes:
+            - order:write
+
+    - name: OrderValidation
+      path: /{orderId}/validation
+      operations:
+        - name: validateOrder
+          method: POST
+          path: /
+          summary: Validate the order across all modules
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Validation result
+              body:
+                ref: ValidationResultResponse
+          requiredScopes:
+            - order:read
+
+        - name: checkDuplicates
+          method: POST
+          path: /duplicates
+          summary: Check for potential duplicate orders
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Duplicate check result
+              body:
+                ref: DuplicateCheckResponse
+          requiredScopes:
+            - order:read
+
+    - name: OrderApproval
+      path: /{orderId}/approvals
+      operations:
+        - name: requestApproval
+          method: POST
+          path: /
+          summary: Request approval for the order
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: RequestApprovalRequest
+          responses:
+            201:
+              description: Approval requested
+              body:
+                ref: ApprovalRequestResponse
+          requiredScopes:
+            - order:write
+
+        - name: getPendingApprovals
+          method: GET
+          path: /pending
+          summary: Get pending approvals for the order
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Pending approvals
+              body:
+                ref: ApprovalListResponse
+          requiredScopes:
+            - order:read
+
+        - name: decideApproval
+          method: POST
+          path: /{approvalId}/decide
+          summary: Approve or reject an approval request
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+            - name: approvalId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: ApprovalDecisionRequest
+          responses:
+            200:
+              description: Decision recorded
+              body:
+                ref: ApprovalRequestResponse
+          requiredScopes:
+            - order:approve
+
+    - name: OrderSubmission
+      path: /{orderId}/submission
+      operations:
+        - name: submitOrder
+          method: POST
+          path: /
+          summary: Submit the order to downstream systems
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Order submitted
+              body:
+                ref: SubmissionResultResponse
+            400:
+              description: Order cannot be submitted
+              body:
+                ref: SubmissionErrorResponse
+          requiredScopes:
+            - order:submit
+
+        - name: resubmitOrder
+          method: POST
+          path: /resubmit
+          summary: Resubmit a failed order
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Order resubmitted
+              body:
+                ref: SubmissionResultResponse
+          requiredScopes:
+            - order:submit
+
+        - name: getSubmissionHistory
+          method: GET
+          path: /history
+          summary: Get submission history
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Submission history
+              body:
+                ref: SubmissionHistoryResponse
+          requiredScopes:
+            - order:read
+
+    - name: OrderCancellation
+      path: /{orderId}/cancel
+      operations:
+        - name: cancelOrder
+          method: POST
+          path: /
+          summary: Cancel the order
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: CancelOrderRequest
+          responses:
+            200:
+              description: Order cancelled
+              body:
+                ref: OrderResponse
+            400:
+              description: Order cannot be cancelled
+              body:
+                ref: ValidationErrorResponse
+          requiredScopes:
+            - order:write
+
+    - name: OrderHistory
+      path: /{orderId}/history
+      operations:
+        - name: getStatusHistory
+          method: GET
+          path: /status
+          summary: Get order status history
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Status history
+              body:
+                ref: StatusHistoryResponse
+          requiredScopes:
+            - order:read
+
+        - name: getAuditTrail
+          method: GET
+          path: /audit
+          summary: Get order audit trail
+          parameters:
+            - name: orderId
+              in: path
+              type: string
+              format: uuid
+              required: true
+            - name: eventType
+              in: query
+              type: string
+              required: false
+            - name: page
+              in: query
+              type: integer
+              default: 1
+            - name: limit
+              in: query
+              type: integer
+              default: 50
+          responses:
+            200:
+              description: Audit trail
+              body:
+                ref: AuditTrailResponse
+          requiredScopes:
+            - order:read
+
+    - name: ApprovalQueue
+      path: /approvals
+      operations:
+        - name: getMyPendingApprovals
+          method: GET
+          path: /pending
+          summary: Get approval requests pending for current user
+          parameters:
+            - name: approvalType
+              in: query
+              type: string
+              enum: [credit-override, discount-override, inventory-exception, non-standard-terms, manager-review]
+              required: false
+            - name: page
+              in: query
+              type: integer
+              default: 1
+            - name: limit
+              in: query
+              type: integer
+              default: 20
+          responses:
+            200:
+              description: Pending approvals
+              body:
+                ref: ApprovalQueueResponse
+          requiredScopes:
+            - order:approve
+
+  dtos:
+    requests:
+      - name: CreateOrderRequest
+        fields:
+          - name: customerId
+            type: string
+            format: uuid
+            required: true
+          - name: orderType
+            type: string
+            enum: [standard, rush, scheduled, blanket, return]
+            required: true
+          - name: channel
+            type: string
+            required: true
+            maxLength: 50
+          - name: currency
+            type: string
+            required: true
+            maxLength: 3
+            format: iso-4217
+          - name: customerPO
+            type: string
+            required: false
+            maxLength: 50
+          - name: soldToId
+            type: string
+            format: uuid
+            required: false
+            description: Defaults to customerId if not provided
+          - name: notes
+            type: string
+            required: false
+            maxLength: 2000
+
+      - name: UpdateOrderRequest
+        fields:
+          - name: customerPO
+            type: string
+            required: false
+            maxLength: 50
+          - name: notes
+            type: string
+            required: false
+            maxLength: 2000
+
+      - name: AddOrderLineRequest
+        fields:
+          - name: productId
+            type: string
+            format: uuid
+            required: true
+          - name: quantity
+            type: integer
+            required: true
+            minimum: 1
+          - name: unitPrice
+            type: number
+            required: false
+            description: If not provided, uses product catalog price
+          - name: requestedShipDate
+            type: string
+            format: date
+            required: false
+          - name: notes
+            type: string
+            required: false
+            maxLength: 500
+
+      - name: UpdateOrderLineRequest
+        fields:
+          - name: quantity
+            type: integer
+            required: false
+            minimum: 1
+          - name: unitPrice
+            type: number
+            required: false
+          - name: requestedShipDate
+            type: string
+            format: date
+            required: false
+          - name: notes
+            type: string
+            required: false
+            maxLength: 500
+
+      - name: SetShippingDetailsRequest
+        fields:
+          - name: shipToId
+            type: string
+            format: uuid
+            required: true
+          - name: requestedShipDate
+            type: string
+            format: date
+            required: false
+          - name: requestedDeliveryDate
+            type: string
+            format: date
+            required: false
+
+      - name: SetPaymentDetailsRequest
+        fields:
+          - name: billToId
+            type: string
+            format: uuid
+            required: true
+          - name: paymentTermsId
+            type: string
+            format: uuid
+            required: true
+
+      - name: RequestApprovalRequest
+        fields:
+          - name: approvalType
+            type: string
+            enum: [credit-override, discount-override, inventory-exception, non-standard-terms, manager-review]
+            required: true
+          - name: reason
+            type: string
+            required: true
+            minLength: 10
+            maxLength: 1000
+
+      - name: ApprovalDecisionRequest
+        fields:
+          - name: decision
+            type: string
+            enum: [approved, rejected]
+            required: true
+          - name: notes
+            type: string
+            required: false
+            maxLength: 1000
+
+      - name: CancelOrderRequest
+        fields:
+          - name: reason
+            type: string
+            required: true
+            minLength: 10
+            maxLength: 500
+
+    responses:
+      - name: OrderResponse
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: orderNumber
+            type: string
+          - name: customerId
+            type: string
+            format: uuid
+          - name: customerName
+            type: string
+          - name: customerPO
+            type: string
+          - name: status
+            type: string
+          - name: orderType
+            type: string
+          - name: channel
+            type: string
+          - name: soldToId
+            type: string
+            format: uuid
+          - name: shipToId
+            type: string
+            format: uuid
+          - name: billToId
+            type: string
+            format: uuid
+          - name: requestedShipDate
+            type: string
+            format: date
+          - name: requestedDeliveryDate
+            type: string
+            format: date
+          - name: paymentTermsId
+            type: string
+            format: uuid
+          - name: paymentTermsCode
+            type: string
+          - name: currency
+            type: string
+          - name: subtotal
+            type: number
+          - name: taxTotal
+            type: number
+          - name: shippingTotal
+            type: number
+          - name: grandTotal
+            type: number
+          - name: notes
+            type: string
+          - name: lines
+            type: array
+            items:
+              ref: OrderLineResponse
+          - name: createdBy
+            type: string
+          - name: createdAt
+            type: string
+            format: date-time
+          - name: updatedAt
+            type: string
+            format: date-time
+          - name: submittedAt
+            type: string
+            format: date-time
+          - name: submittedBy
+            type: string
+
+      - name: OrderLineResponse
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: lineNumber
+            type: integer
+          - name: productId
+            type: string
+            format: uuid
+          - name: sku
+            type: string
+          - name: productName
+            type: string
+          - name: quantity
+            type: integer
+          - name: unitOfMeasure
+            type: string
+          - name: unitPrice
+            type: number
+          - name: lineTotal
+            type: number
+          - name: requestedShipDate
+            type: string
+            format: date
+          - name: fulfillmentLocationId
+            type: string
+            format: uuid
+          - name: status
+            type: string
+          - name: notes
+            type: string
+
+      - name: OrderSearchResponse
+        fields:
+          - name: items
+            type: array
+            items:
+              ref: OrderSummaryResponse
+          - name: total
+            type: integer
+          - name: page
+            type: integer
+          - name: limit
+            type: integer
+          - name: hasMore
+            type: boolean
+
+      - name: OrderSummaryResponse
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: orderNumber
+            type: string
+          - name: customerId
+            type: string
+            format: uuid
+          - name: customerName
+            type: string
+          - name: customerPO
+            type: string
+          - name: status
+            type: string
+          - name: orderType
+            type: string
+          - name: lineCount
+            type: integer
+          - name: grandTotal
+            type: number
+          - name: currency
+            type: string
+          - name: createdAt
+            type: string
+            format: date-time
+          - name: submittedAt
+            type: string
+            format: date-time
+
+      - name: ValidationResultResponse
+        fields:
+          - name: orderId
+            type: string
+            format: uuid
+          - name: isValid
+            type: boolean
+          - name: canSubmit
+            type: boolean
+          - name: errors
+            type: array
+            items:
+              ref: ValidationErrorOutput
+          - name: warnings
+            type: array
+            items:
+              ref: ValidationWarningOutput
+          - name: moduleResults
+            type: object
+            ref: ModuleValidationResults
+
+      - name: DuplicateCheckResponse
+        fields:
+          - name: orderId
+            type: string
+            format: uuid
+          - name: hasPotentialDuplicates
+            type: boolean
+          - name: duplicates
+            type: array
+            items:
+              ref: DuplicateOrderOutput
+          - name: confidence
+            type: string
+            enum: [high, medium, low]
+
+      - name: ApprovalRequestResponse
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: orderId
+            type: string
+            format: uuid
+          - name: approvalType
+            type: string
+          - name: reason
+            type: string
+          - name: requestedBy
+            type: string
+          - name: requestedAt
+            type: string
+            format: date-time
+          - name: status
+            type: string
+          - name: decidedBy
+            type: string
+          - name: decidedAt
+            type: string
+            format: date-time
+          - name: decisionNotes
+            type: string
+
+      - name: ApprovalListResponse
+        fields:
+          - name: items
+            type: array
+            items:
+              ref: ApprovalRequestResponse
+
+      - name: ApprovalQueueResponse
+        fields:
+          - name: items
+            type: array
+            items:
+              ref: ApprovalQueueItem
+          - name: total
+            type: integer
+          - name: page
+            type: integer
+          - name: limit
+            type: integer
+
+      - name: SubmissionResultResponse
+        fields:
+          - name: orderId
+            type: string
+            format: uuid
+          - name: orderNumber
+            type: string
+          - name: status
+            type: string
+            enum: [pending, success, failed, partial]
+          - name: externalOrderId
+            type: string
+          - name: submittedAt
+            type: string
+            format: date-time
+          - name: message
+            type: string
+
+      - name: SubmissionHistoryResponse
+        fields:
+          - name: orderId
+            type: string
+            format: uuid
+          - name: attempts
+            type: array
+            items:
+              ref: SubmissionAttemptOutput
+
+      - name: StatusHistoryResponse
+        fields:
+          - name: orderId
+            type: string
+            format: uuid
+          - name: history
+            type: array
+            items:
+              ref: StatusHistoryEntryOutput
+
+      - name: AuditTrailResponse
+        fields:
+          - name: orderId
+            type: string
+            format: uuid
+          - name: events
+            type: array
+            items:
+              ref: AuditEventOutput
+          - name: total
+            type: integer
+          - name: page
+            type: integer
+          - name: limit
+            type: integer
+
+      - name: ValidationErrorOutput
+        fields:
+          - name: code
+            type: string
+          - name: message
+            type: string
+          - name: field
+            type: string
+          - name: module
+            type: string
+
+      - name: ValidationWarningOutput
+        fields:
+          - name: code
+            type: string
+          - name: message
+            type: string
+          - name: field
+            type: string
+
+      - name: ModuleValidationResults
+        fields:
+          - name: customerProfile
+            type: object
+            ref: ModuleValidationResult
+          - name: products
+            type: object
+            ref: ModuleValidationResult
+          - name: inventory
+            type: object
+            ref: ModuleValidationResult
+          - name: shipping
+            type: object
+            ref: ModuleValidationResult
+          - name: payment
+            type: object
+            ref: ModuleValidationResult
+
+      - name: ModuleValidationResult
+        fields:
+          - name: isValid
+            type: boolean
+          - name: errors
+            type: array
+            items:
+              ref: ValidationErrorOutput
+          - name: warnings
+            type: array
+            items:
+              ref: ValidationWarningOutput
+
+      - name: DuplicateOrderOutput
+        fields:
+          - name: orderId
+            type: string
+            format: uuid
+          - name: orderNumber
+            type: string
+          - name: customerPO
+            type: string
+          - name: createdAt
+            type: string
+            format: date-time
+          - name: status
+            type: string
+          - name: matchReason
+            type: string
+
+      - name: ApprovalQueueItem
+        fields:
+          - name: approvalId
+            type: string
+            format: uuid
+          - name: orderId
+            type: string
+            format: uuid
+          - name: orderNumber
+            type: string
+          - name: customerName
+            type: string
+          - name: approvalType
+            type: string
+          - name: reason
+            type: string
+          - name: requestedBy
+            type: string
+          - name: requestedAt
+            type: string
+            format: date-time
+          - name: orderTotal
+            type: number
+          - name: currency
+            type: string
+
+      - name: SubmissionAttemptOutput
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: attemptNumber
+            type: integer
+          - name: status
+            type: string
+          - name: submittedAt
+            type: string
+            format: date-time
+          - name: submittedBy
+            type: string
+          - name: externalOrderId
+            type: string
+          - name: errorCode
+            type: string
+          - name: errorMessage
+            type: string
+
+      - name: StatusHistoryEntryOutput
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: previousStatus
+            type: string
+          - name: newStatus
+            type: string
+          - name: reason
+            type: string
+          - name: changedBy
+            type: string
+          - name: changedAt
+            type: string
+            format: date-time
+
+      - name: AuditEventOutput
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: eventType
+            type: string
+          - name: description
+            type: string
+          - name: previousValue
+            type: string
+          - name: newValue
+            type: string
+          - name: userId
+            type: string
+          - name: ipAddress
+            type: string
+          - name: timestamp
+            type: string
+            format: date-time
+
+      - name: SubmissionErrorResponse
+        fields:
+          - name: error
+            type: string
+          - name: code
+            type: string
+          - name: orderId
+            type: string
+            format: uuid
+          - name: validationErrors
+            type: array
+            items:
+              ref: ValidationErrorOutput
+          - name: pendingApprovals
+            type: array
+            items:
+              type: string
+
+  errorCodes:
+    - code: ORDER_NOT_FOUND
+      httpStatus: 404
+      message: Order with the specified ID was not found
+    - code: ORDER_NOT_EDITABLE
+      httpStatus: 400
+      message: Order cannot be edited in its current status
+    - code: ORDER_LINE_NOT_FOUND
+      httpStatus: 404
+      message: Order line with the specified ID was not found
+    - code: CANNOT_SUBMIT
+      httpStatus: 400
+      message: Order cannot be submitted due to validation errors
+    - code: PENDING_APPROVALS
+      httpStatus: 400
+      message: Order has pending approvals that must be resolved
+    - code: CANNOT_CANCEL
+      httpStatus: 400
+      message: Order cannot be cancelled in its current status
+    - code: APPROVAL_NOT_FOUND
+      httpStatus: 404
+      message: Approval request with the specified ID was not found
+    - code: NOT_AUTHORIZED_TO_APPROVE
+      httpStatus: 403
+      message: User is not authorized to approve this request
+    - code: DUPLICATE_CUSTOMER_PO
+      httpStatus: 409
+      message: An order with this customer PO already exists
+    - code: EMPTY_ORDER
+      httpStatus: 400
+      message: Order must have at least one line item

@@ -1,0 +1,902 @@
+# App: order-entry-domain
+# File: backends/products.yaml
+# Version: 0.1.0
+# Turns: T001
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-21T12:00:00Z
+# Description: Backend API definition for Products bounded context
+# Log:
+# T001, 0.1.0, 2026/03/21, 12:00 PM, Claude Opus 4.5
+
+kind: Backend
+apiVersion: app-dsl/v1
+metadata:
+  name: products-api
+  description: REST API for Product Catalog management
+  version: 1.0.0
+  basePath: /api/v1/products
+  boundedContext: products
+
+spec:
+  authentication:
+    type: bearer
+    scopes:
+      - product:read
+      - product:write
+      - product:admin
+
+  resources:
+    - name: Product
+      path: /
+      operations:
+        - name: createProduct
+          method: POST
+          path: /
+          summary: Create a new product
+          requestBody:
+            ref: CreateProductRequest
+          responses:
+            201:
+              description: Product created successfully
+              body:
+                ref: ProductResponse
+            400:
+              description: Validation error
+              body:
+                ref: ValidationErrorResponse
+            409:
+              description: SKU already exists
+              body:
+                ref: ConflictErrorResponse
+          requiredScopes:
+            - product:write
+
+        - name: getProduct
+          method: GET
+          path: /{productId}
+          summary: Get product by ID
+          parameters:
+            - name: productId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Product found
+              body:
+                ref: ProductResponse
+            404:
+              description: Product not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - product:read
+
+        - name: getProductBySku
+          method: GET
+          path: /by-sku/{sku}
+          summary: Get product by SKU
+          parameters:
+            - name: sku
+              in: path
+              type: string
+              required: true
+          responses:
+            200:
+              description: Product found
+              body:
+                ref: ProductResponse
+            404:
+              description: Product not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - product:read
+
+        - name: updateProduct
+          method: PUT
+          path: /{productId}
+          summary: Update product details
+          parameters:
+            - name: productId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: UpdateProductRequest
+          responses:
+            200:
+              description: Product updated
+              body:
+                ref: ProductResponse
+            400:
+              description: Validation error
+              body:
+                ref: ValidationErrorResponse
+            404:
+              description: Product not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - product:write
+
+        - name: updateProductStatus
+          method: PATCH
+          path: /{productId}/status
+          summary: Update product status
+          parameters:
+            - name: productId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: UpdateProductStatusRequest
+          responses:
+            200:
+              description: Status updated
+              body:
+                ref: ProductResponse
+          requiredScopes:
+            - product:admin
+
+        - name: searchProducts
+          method: GET
+          path: /search
+          summary: Search products
+          parameters:
+            - name: q
+              in: query
+              type: string
+              required: false
+              description: Full-text search query
+            - name: sku
+              in: query
+              type: string
+              required: false
+            - name: gtin
+              in: query
+              type: string
+              required: false
+            - name: mpn
+              in: query
+              type: string
+              required: false
+            - name: brand
+              in: query
+              type: string
+              required: false
+            - name: category
+              in: query
+              type: string
+              required: false
+            - name: status
+              in: query
+              type: string
+              enum: [active, discontinued, restricted, pending, draft]
+              required: false
+            - name: minPrice
+              in: query
+              type: number
+              required: false
+            - name: maxPrice
+              in: query
+              type: number
+              required: false
+            - name: availability
+              in: query
+              type: string
+              enum: [in-stock, out-of-stock, pre-order, discontinued, limited-availability]
+              required: false
+            - name: sort
+              in: query
+              type: string
+              enum: [name, sku, price, createdAt]
+              default: name
+            - name: order
+              in: query
+              type: string
+              enum: [asc, desc]
+              default: asc
+            - name: page
+              in: query
+              type: integer
+              default: 1
+            - name: limit
+              in: query
+              type: integer
+              default: 20
+              max: 100
+          responses:
+            200:
+              description: Search results
+              body:
+                ref: ProductSearchResponse
+          requiredScopes:
+            - product:read
+
+        - name: checkSellability
+          method: POST
+          path: /{productId}/check-sellability
+          summary: Check if product can be sold in context
+          parameters:
+            - name: productId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: SellabilityCheckRequest
+          responses:
+            200:
+              description: Sellability result
+              body:
+                ref: SellabilityCheckResponse
+          requiredScopes:
+            - product:read
+
+    - name: ProductMedia
+      path: /{productId}/media
+      operations:
+        - name: listMedia
+          method: GET
+          path: /
+          summary: List product media
+          parameters:
+            - name: productId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Media list
+              body:
+                ref: MediaListResponse
+          requiredScopes:
+            - product:read
+
+        - name: addMedia
+          method: POST
+          path: /
+          summary: Add product media
+          parameters:
+            - name: productId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: AddMediaRequest
+          responses:
+            201:
+              description: Media added
+              body:
+                ref: MediaResponse
+          requiredScopes:
+            - product:write
+
+        - name: deleteMedia
+          method: DELETE
+          path: /{mediaId}
+          summary: Remove product media
+          parameters:
+            - name: productId
+              in: path
+              type: string
+              format: uuid
+              required: true
+            - name: mediaId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            204:
+              description: Media deleted
+          requiredScopes:
+            - product:write
+
+        - name: setPrimaryMedia
+          method: POST
+          path: /{mediaId}/set-primary
+          summary: Set as primary image
+          parameters:
+            - name: productId
+              in: path
+              type: string
+              format: uuid
+              required: true
+            - name: mediaId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Primary media set
+              body:
+                ref: MediaResponse
+          requiredScopes:
+            - product:write
+
+    - name: ProductOffer
+      path: /{productId}/offers
+      operations:
+        - name: getCurrentOffer
+          method: GET
+          path: /current
+          summary: Get current offer snapshot
+          parameters:
+            - name: productId
+              in: path
+              type: string
+              format: uuid
+              required: true
+            - name: currency
+              in: query
+              type: string
+              required: false
+              default: USD
+          responses:
+            200:
+              description: Current offer
+              body:
+                ref: OfferSnapshotResponse
+          requiredScopes:
+            - product:read
+
+        - name: updateOffer
+          method: PUT
+          path: /current
+          summary: Update offer snapshot
+          parameters:
+            - name: productId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: UpdateOfferRequest
+          responses:
+            200:
+              description: Offer updated
+              body:
+                ref: OfferSnapshotResponse
+          requiredScopes:
+            - product:admin
+
+    - name: ProductRestrictions
+      path: /{productId}/restrictions
+      operations:
+        - name: getRestrictions
+          method: GET
+          path: /
+          summary: Get product restrictions
+          parameters:
+            - name: productId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Restrictions list
+              body:
+                ref: RestrictionsResponse
+          requiredScopes:
+            - product:read
+
+        - name: setRestrictions
+          method: PUT
+          path: /
+          summary: Set product restrictions
+          parameters:
+            - name: productId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: SetRestrictionsRequest
+          responses:
+            200:
+              description: Restrictions updated
+              body:
+                ref: RestrictionsResponse
+          requiredScopes:
+            - product:admin
+
+  dtos:
+    requests:
+      - name: CreateProductRequest
+        fields:
+          - name: sku
+            type: string
+            required: true
+            maxLength: 50
+          - name: displayName
+            type: string
+            required: true
+            maxLength: 255
+          - name: description
+            type: string
+            required: false
+            maxLength: 4000
+          - name: brand
+            type: object
+            required: false
+            ref: BrandInput
+          - name: categoryPath
+            type: array
+            items:
+              type: string
+            required: false
+          - name: identifiers
+            type: object
+            required: false
+            ref: IdentifiersInput
+          - name: color
+            type: string
+            required: false
+            maxLength: 50
+          - name: material
+            type: string
+            required: false
+            maxLength: 100
+          - name: measurements
+            type: array
+            items:
+              ref: MeasurementInput
+            required: false
+          - name: attributes
+            type: array
+            items:
+              ref: AttributeInput
+            required: false
+
+      - name: UpdateProductRequest
+        fields:
+          - name: displayName
+            type: string
+            required: false
+            maxLength: 255
+          - name: description
+            type: string
+            required: false
+            maxLength: 4000
+          - name: brand
+            type: object
+            required: false
+            ref: BrandInput
+          - name: categoryPath
+            type: array
+            items:
+              type: string
+            required: false
+          - name: identifiers
+            type: object
+            required: false
+            ref: IdentifiersInput
+          - name: color
+            type: string
+            required: false
+          - name: material
+            type: string
+            required: false
+          - name: measurements
+            type: array
+            items:
+              ref: MeasurementInput
+            required: false
+          - name: attributes
+            type: array
+            items:
+              ref: AttributeInput
+            required: false
+
+      - name: UpdateProductStatusRequest
+        fields:
+          - name: status
+            type: string
+            enum: [active, discontinued, restricted, pending, draft]
+            required: true
+          - name: reason
+            type: string
+            required: false
+            maxLength: 500
+
+      - name: SellabilityCheckRequest
+        fields:
+          - name: customerId
+            type: string
+            format: uuid
+            required: false
+          - name: channel
+            type: string
+            required: false
+          - name: geography
+            type: string
+            required: false
+            description: ISO 3166 country code
+
+      - name: AddMediaRequest
+        fields:
+          - name: imageUrl
+            type: string
+            format: url
+            required: true
+          - name: role
+            type: string
+            enum: [hero, thumbnail, detail, lifestyle, technical]
+            required: true
+          - name: sortOrder
+            type: integer
+            required: false
+            default: 0
+          - name: isPrimary
+            type: boolean
+            required: false
+            default: false
+
+      - name: UpdateOfferRequest
+        fields:
+          - name: priceCurrency
+            type: string
+            required: true
+            maxLength: 3
+          - name: price
+            type: number
+            required: false
+          - name: priceMin
+            type: number
+            required: false
+          - name: priceMax
+            type: number
+            required: false
+          - name: availability
+            type: string
+            enum: [in-stock, out-of-stock, pre-order, discontinued, limited-availability]
+            required: true
+          - name: validFrom
+            type: string
+            format: date-time
+            required: false
+          - name: validThrough
+            type: string
+            format: date-time
+            required: false
+
+      - name: SetRestrictionsRequest
+        fields:
+          - name: restrictions
+            type: array
+            items:
+              ref: RestrictionInput
+            required: true
+
+      - name: BrandInput
+        fields:
+          - name: id
+            type: string
+            required: true
+          - name: name
+            type: string
+            required: true
+            maxLength: 100
+
+      - name: IdentifiersInput
+        fields:
+          - name: mpn
+            type: string
+            required: false
+            maxLength: 70
+          - name: gtin
+            type: string
+            required: false
+            maxLength: 14
+
+      - name: MeasurementInput
+        fields:
+          - name: type
+            type: string
+            enum: [weight, height, width, depth, volume]
+            required: true
+          - name: value
+            type: number
+            required: true
+          - name: unitCode
+            type: string
+            required: true
+            maxLength: 10
+
+      - name: AttributeInput
+        fields:
+          - name: name
+            type: string
+            required: true
+            maxLength: 100
+          - name: value
+            type: string
+            required: true
+            maxLength: 500
+
+      - name: RestrictionInput
+        fields:
+          - name: type
+            type: string
+            enum: [geographic, customer-class, channel, compliance, age, quantity]
+            required: true
+          - name: reason
+            type: string
+            required: true
+            maxLength: 500
+          - name: appliesTo
+            type: string
+            required: false
+
+    responses:
+      - name: ProductResponse
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: sku
+            type: string
+          - name: displayName
+            type: string
+          - name: description
+            type: string
+          - name: status
+            type: string
+          - name: brand
+            type: object
+            ref: BrandOutput
+          - name: categoryPath
+            type: object
+            ref: CategoryPathOutput
+          - name: identifiers
+            type: object
+            ref: IdentifiersOutput
+          - name: color
+            type: string
+          - name: material
+            type: string
+          - name: measurements
+            type: array
+            items:
+              ref: MeasurementOutput
+          - name: attributes
+            type: array
+            items:
+              ref: AttributeOutput
+          - name: primaryImage
+            type: string
+            format: url
+          - name: currentOffer
+            type: object
+            ref: OfferSnapshotOutput
+          - name: createdAt
+            type: string
+            format: date-time
+          - name: updatedAt
+            type: string
+            format: date-time
+
+      - name: ProductSearchResponse
+        fields:
+          - name: items
+            type: array
+            items:
+              ref: ProductSummaryResponse
+          - name: total
+            type: integer
+          - name: page
+            type: integer
+          - name: limit
+            type: integer
+          - name: hasMore
+            type: boolean
+          - name: facets
+            type: object
+            ref: SearchFacets
+
+      - name: ProductSummaryResponse
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: sku
+            type: string
+          - name: displayName
+            type: string
+          - name: status
+            type: string
+          - name: brand
+            type: string
+          - name: category
+            type: string
+          - name: primaryImage
+            type: string
+            format: url
+          - name: price
+            type: number
+          - name: priceCurrency
+            type: string
+          - name: availability
+            type: string
+
+      - name: SellabilityCheckResponse
+        fields:
+          - name: productId
+            type: string
+            format: uuid
+          - name: canSell
+            type: boolean
+          - name: restrictions
+            type: array
+            items:
+              ref: RestrictionOutput
+          - name: replacementProductId
+            type: string
+            format: uuid
+          - name: message
+            type: string
+
+      - name: MediaListResponse
+        fields:
+          - name: items
+            type: array
+            items:
+              ref: MediaResponse
+
+      - name: MediaResponse
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: imageUrl
+            type: string
+            format: url
+          - name: role
+            type: string
+          - name: sortOrder
+            type: integer
+          - name: isPrimary
+            type: boolean
+
+      - name: OfferSnapshotResponse
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: productId
+            type: string
+            format: uuid
+          - name: priceCurrency
+            type: string
+          - name: price
+            type: number
+          - name: priceMin
+            type: number
+          - name: priceMax
+            type: number
+          - name: availability
+            type: string
+          - name: validFrom
+            type: string
+            format: date-time
+          - name: validThrough
+            type: string
+            format: date-time
+
+      - name: RestrictionsResponse
+        fields:
+          - name: productId
+            type: string
+            format: uuid
+          - name: restrictions
+            type: array
+            items:
+              ref: RestrictionOutput
+
+      - name: BrandOutput
+        fields:
+          - name: id
+            type: string
+          - name: name
+            type: string
+
+      - name: CategoryPathOutput
+        fields:
+          - name: segments
+            type: array
+            items:
+              type: string
+          - name: fullPath
+            type: string
+
+      - name: IdentifiersOutput
+        fields:
+          - name: mpn
+            type: string
+          - name: gtin
+            type: string
+
+      - name: MeasurementOutput
+        fields:
+          - name: type
+            type: string
+          - name: value
+            type: number
+          - name: unitCode
+            type: string
+
+      - name: AttributeOutput
+        fields:
+          - name: name
+            type: string
+          - name: value
+            type: string
+
+      - name: OfferSnapshotOutput
+        fields:
+          - name: price
+            type: number
+          - name: priceCurrency
+            type: string
+          - name: availability
+            type: string
+
+      - name: RestrictionOutput
+        fields:
+          - name: type
+            type: string
+          - name: reason
+            type: string
+          - name: appliesTo
+            type: string
+
+      - name: SearchFacets
+        fields:
+          - name: brands
+            type: array
+            items:
+              ref: FacetValue
+          - name: categories
+            type: array
+            items:
+              ref: FacetValue
+          - name: statuses
+            type: array
+            items:
+              ref: FacetValue
+
+      - name: FacetValue
+        fields:
+          - name: value
+            type: string
+          - name: count
+            type: integer
+
+  errorCodes:
+    - code: PRODUCT_NOT_FOUND
+      httpStatus: 404
+      message: Product with the specified ID was not found
+    - code: SKU_ALREADY_EXISTS
+      httpStatus: 409
+      message: A product with this SKU already exists
+    - code: INVALID_GTIN
+      httpStatus: 400
+      message: GTIN format is invalid
+    - code: MEDIA_NOT_FOUND
+      httpStatus: 404
+      message: Media with the specified ID was not found
+    - code: CANNOT_SELL_DISCONTINUED
+      httpStatus: 400
+      message: Cannot sell a discontinued product
+    - code: RESTRICTION_APPLIES
+      httpStatus: 400
+      message: Product cannot be sold due to restrictions

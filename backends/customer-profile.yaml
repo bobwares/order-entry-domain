@@ -1,0 +1,670 @@
+# App: order-entry-domain
+# File: backends/customer-profile.yaml
+# Version: 0.1.0
+# Turns: T001
+# Author: AI Coding Agent (Claude Opus 4.5)
+# Date: 2026-03-21T12:00:00Z
+# Description: Backend API definition for Customer Profile bounded context
+# Log:
+# T001, 0.1.0, 2026/03/21, 12:00 PM, Claude Opus 4.5
+
+kind: Backend
+apiVersion: app-dsl/v1
+metadata:
+  name: customer-profile-api
+  description: REST API for Customer Profile management
+  version: 1.0.0
+  basePath: /api/v1/customers
+  boundedContext: customer-profile
+
+spec:
+  authentication:
+    type: bearer
+    scopes:
+      - customer:read
+      - customer:write
+      - customer:admin
+
+  resources:
+    - name: Customer
+      path: /
+      operations:
+        - name: createCustomer
+          method: POST
+          path: /
+          summary: Register a new customer
+          requestBody:
+            ref: CreateCustomerRequest
+          responses:
+            201:
+              description: Customer created successfully
+              body:
+                ref: CustomerResponse
+            400:
+              description: Validation error
+              body:
+                ref: ValidationErrorResponse
+            409:
+              description: Email already exists
+              body:
+                ref: ConflictErrorResponse
+          requiredScopes:
+            - customer:write
+
+        - name: getCustomer
+          method: GET
+          path: /{customerId}
+          summary: Get customer by ID
+          parameters:
+            - name: customerId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Customer found
+              body:
+                ref: CustomerResponse
+            404:
+              description: Customer not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - customer:read
+
+        - name: updateCustomer
+          method: PUT
+          path: /{customerId}
+          summary: Update customer profile
+          parameters:
+            - name: customerId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: UpdateCustomerRequest
+          responses:
+            200:
+              description: Customer updated successfully
+              body:
+                ref: CustomerResponse
+            400:
+              description: Validation error
+              body:
+                ref: ValidationErrorResponse
+            404:
+              description: Customer not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - customer:write
+
+        - name: deactivateCustomer
+          method: POST
+          path: /{customerId}/deactivate
+          summary: Deactivate a customer account
+          parameters:
+            - name: customerId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: DeactivateCustomerRequest
+          responses:
+            200:
+              description: Customer deactivated
+              body:
+                ref: CustomerResponse
+            400:
+              description: Cannot deactivate
+              body:
+                ref: ValidationErrorResponse
+          requiredScopes:
+            - customer:admin
+
+        - name: searchCustomers
+          method: GET
+          path: /search
+          summary: Search customers
+          parameters:
+            - name: email
+              in: query
+              type: string
+              required: false
+            - name: name
+              in: query
+              type: string
+              required: false
+            - name: status
+              in: query
+              type: string
+              enum: [active, inactive, deactivated, pending-verification]
+              required: false
+            - name: page
+              in: query
+              type: integer
+              default: 1
+            - name: limit
+              in: query
+              type: integer
+              default: 20
+              max: 100
+          responses:
+            200:
+              description: Search results
+              body:
+                ref: CustomerSearchResponse
+          requiredScopes:
+            - customer:read
+
+    - name: Address
+      path: /{customerId}/addresses
+      operations:
+        - name: listAddresses
+          method: GET
+          path: /
+          summary: List customer addresses
+          parameters:
+            - name: customerId
+              in: path
+              type: string
+              format: uuid
+              required: true
+            - name: type
+              in: query
+              type: string
+              enum: [shipping, billing]
+              required: false
+          responses:
+            200:
+              description: Address list
+              body:
+                ref: AddressListResponse
+          requiredScopes:
+            - customer:read
+
+        - name: addAddress
+          method: POST
+          path: /
+          summary: Add a new address
+          parameters:
+            - name: customerId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: CreateAddressRequest
+          responses:
+            201:
+              description: Address created
+              body:
+                ref: AddressResponse
+            400:
+              description: Validation error
+              body:
+                ref: ValidationErrorResponse
+          requiredScopes:
+            - customer:write
+
+        - name: updateAddress
+          method: PUT
+          path: /{addressId}
+          summary: Update an address
+          parameters:
+            - name: customerId
+              in: path
+              type: string
+              format: uuid
+              required: true
+            - name: addressId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: UpdateAddressRequest
+          responses:
+            200:
+              description: Address updated
+              body:
+                ref: AddressResponse
+            404:
+              description: Address not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - customer:write
+
+        - name: deleteAddress
+          method: DELETE
+          path: /{addressId}
+          summary: Remove an address
+          parameters:
+            - name: customerId
+              in: path
+              type: string
+              format: uuid
+              required: true
+            - name: addressId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            204:
+              description: Address deleted
+            404:
+              description: Address not found
+              body:
+                ref: NotFoundErrorResponse
+          requiredScopes:
+            - customer:write
+
+        - name: setDefaultAddress
+          method: POST
+          path: /{addressId}/set-default
+          summary: Set address as default
+          parameters:
+            - name: customerId
+              in: path
+              type: string
+              format: uuid
+              required: true
+            - name: addressId
+              in: path
+              type: string
+              format: uuid
+              required: true
+            - name: type
+              in: query
+              type: string
+              enum: [shipping, billing]
+              required: true
+          responses:
+            200:
+              description: Default address set
+              body:
+                ref: AddressResponse
+          requiredScopes:
+            - customer:write
+
+    - name: Preferences
+      path: /{customerId}/preferences
+      operations:
+        - name: getPreferences
+          method: GET
+          path: /
+          summary: Get customer preferences
+          parameters:
+            - name: customerId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          responses:
+            200:
+              description: Preferences found
+              body:
+                ref: PreferencesResponse
+          requiredScopes:
+            - customer:read
+
+        - name: updatePreferences
+          method: PUT
+          path: /
+          summary: Update customer preferences
+          parameters:
+            - name: customerId
+              in: path
+              type: string
+              format: uuid
+              required: true
+          requestBody:
+            ref: UpdatePreferencesRequest
+          responses:
+            200:
+              description: Preferences updated
+              body:
+                ref: PreferencesResponse
+          requiredScopes:
+            - customer:write
+
+  dtos:
+    requests:
+      - name: CreateCustomerRequest
+        fields:
+          - name: email
+            type: string
+            format: email
+            required: true
+            maxLength: 255
+          - name: firstName
+            type: string
+            required: true
+            maxLength: 100
+          - name: lastName
+            type: string
+            required: true
+            maxLength: 100
+          - name: middleInitial
+            type: string
+            required: false
+            maxLength: 1
+          - name: phone
+            type: object
+            required: false
+            ref: PhoneInput
+          - name: dateOfBirth
+            type: string
+            format: date
+            required: false
+          - name: preferredLanguage
+            type: string
+            required: false
+            maxLength: 5
+          - name: preferredCurrency
+            type: string
+            required: false
+            maxLength: 3
+
+      - name: UpdateCustomerRequest
+        fields:
+          - name: firstName
+            type: string
+            required: false
+            maxLength: 100
+          - name: lastName
+            type: string
+            required: false
+            maxLength: 100
+          - name: middleInitial
+            type: string
+            required: false
+            maxLength: 1
+          - name: phone
+            type: object
+            required: false
+            ref: PhoneInput
+          - name: dateOfBirth
+            type: string
+            format: date
+            required: false
+          - name: gender
+            type: string
+            enum: [male, female, non-binary, prefer-not-to-say, other]
+            required: false
+          - name: preferredLanguage
+            type: string
+            required: false
+          - name: preferredCurrency
+            type: string
+            required: false
+
+      - name: DeactivateCustomerRequest
+        fields:
+          - name: reason
+            type: string
+            required: true
+            minLength: 10
+            maxLength: 500
+
+      - name: CreateAddressRequest
+        fields:
+          - name: type
+            type: string
+            enum: [shipping, billing]
+            required: true
+          - name: addressLine1
+            type: string
+            required: true
+            maxLength: 255
+          - name: addressLine2
+            type: string
+            required: false
+            maxLength: 255
+          - name: city
+            type: string
+            required: true
+            maxLength: 100
+          - name: region
+            type: string
+            required: true
+            maxLength: 100
+          - name: postalCode
+            type: string
+            required: true
+            maxLength: 20
+          - name: country
+            type: string
+            required: true
+            maxLength: 2
+            format: iso-3166-alpha-2
+          - name: isDefault
+            type: boolean
+            required: false
+            default: false
+
+      - name: UpdateAddressRequest
+        fields:
+          - name: addressLine1
+            type: string
+            required: false
+            maxLength: 255
+          - name: addressLine2
+            type: string
+            required: false
+            maxLength: 255
+          - name: city
+            type: string
+            required: false
+            maxLength: 100
+          - name: region
+            type: string
+            required: false
+            maxLength: 100
+          - name: postalCode
+            type: string
+            required: false
+            maxLength: 20
+          - name: country
+            type: string
+            required: false
+            maxLength: 2
+
+      - name: UpdatePreferencesRequest
+        fields:
+          - name: newsletterOptIn
+            type: boolean
+            required: false
+          - name: smsOptIn
+            type: boolean
+            required: false
+          - name: personalizedOffersFlag
+            type: boolean
+            required: false
+          - name: orderConfirmationChannel
+            type: string
+            enum: [email, sms, push, none]
+            required: false
+          - name: shippingUpdatesChannel
+            type: string
+            enum: [email, sms, push, none]
+            required: false
+
+      - name: PhoneInput
+        fields:
+          - name: category
+            type: string
+            enum: [home, work, cell, fax, other]
+            required: true
+          - name: countryCode
+            type: string
+            required: true
+            maxLength: 4
+          - name: areaCode
+            type: string
+            required: false
+            maxLength: 5
+          - name: prefix
+            type: string
+            required: true
+            maxLength: 4
+          - name: lineNumber
+            type: string
+            required: true
+            maxLength: 4
+          - name: extension
+            type: string
+            required: false
+            maxLength: 10
+
+    responses:
+      - name: CustomerResponse
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: email
+            type: string
+          - name: fullName
+            type: object
+            ref: FullNameOutput
+          - name: phone
+            type: object
+            ref: PhoneOutput
+          - name: dateOfBirth
+            type: string
+            format: date
+          - name: gender
+            type: string
+          - name: preferredLanguage
+            type: string
+          - name: preferredCurrency
+            type: string
+          - name: status
+            type: string
+          - name: createdAt
+            type: string
+            format: date-time
+          - name: updatedAt
+            type: string
+            format: date-time
+
+      - name: CustomerSearchResponse
+        fields:
+          - name: items
+            type: array
+            items:
+              ref: CustomerResponse
+          - name: total
+            type: integer
+          - name: page
+            type: integer
+          - name: limit
+            type: integer
+          - name: hasMore
+            type: boolean
+
+      - name: AddressResponse
+        fields:
+          - name: id
+            type: string
+            format: uuid
+          - name: type
+            type: string
+          - name: addressLine1
+            type: string
+          - name: addressLine2
+            type: string
+          - name: city
+            type: string
+          - name: region
+            type: string
+          - name: postalCode
+            type: string
+          - name: country
+            type: string
+          - name: isDefault
+            type: boolean
+
+      - name: AddressListResponse
+        fields:
+          - name: items
+            type: array
+            items:
+              ref: AddressResponse
+
+      - name: PreferencesResponse
+        fields:
+          - name: marketing
+            type: object
+            ref: MarketingPreferencesOutput
+          - name: notifications
+            type: object
+            ref: NotificationPreferencesOutput
+
+      - name: FullNameOutput
+        fields:
+          - name: first
+            type: string
+          - name: last
+            type: string
+          - name: middleInitial
+            type: string
+
+      - name: PhoneOutput
+        fields:
+          - name: category
+            type: string
+          - name: formatted
+            type: string
+          - name: countryCode
+            type: string
+          - name: areaCode
+            type: string
+          - name: prefix
+            type: string
+          - name: lineNumber
+            type: string
+          - name: extension
+            type: string
+
+      - name: MarketingPreferencesOutput
+        fields:
+          - name: newsletterOptIn
+            type: boolean
+          - name: smsOptIn
+            type: boolean
+          - name: personalizedOffersFlag
+            type: boolean
+
+      - name: NotificationPreferencesOutput
+        fields:
+          - name: orderConfirmationChannel
+            type: string
+          - name: shippingUpdatesChannel
+            type: string
+
+  errorCodes:
+    - code: CUSTOMER_NOT_FOUND
+      httpStatus: 404
+      message: Customer with the specified ID was not found
+    - code: EMAIL_ALREADY_EXISTS
+      httpStatus: 409
+      message: A customer with this email address already exists
+    - code: ADDRESS_NOT_FOUND
+      httpStatus: 404
+      message: Address with the specified ID was not found
+    - code: CANNOT_DEACTIVATE
+      httpStatus: 400
+      message: Customer cannot be deactivated due to pending orders
+    - code: INVALID_COUNTRY_CODE
+      httpStatus: 400
+      message: Invalid ISO 3166 country code
+    - code: INVALID_EMAIL_FORMAT
+      httpStatus: 400
+      message: Email address format is invalid
