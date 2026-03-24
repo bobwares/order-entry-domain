@@ -1,12 +1,13 @@
 # App: order-entry-domain
 # File: domains/payment.yaml
-# Version: 0.1.0
-# Turns: 19
+# Version: 0.2.0
+# Turns: 19, T002
 # Author: AI Coding Agent (Claude Opus 4.5)
-# Date: 2026-03-21T20:10:08Z
+# Date: 2026-03-24T22:03:08Z
 # Description: Payment bounded context DSL definition
 # Log:
 # 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+# T002, 0.2.0, 2026/03/24, 05:03 PM, Claude Opus 4.5
 
 kind: BoundedContext
 apiVersion: app-dsl/v1
@@ -16,8 +17,42 @@ metadata:
     Payment context providing payment terms, credit controls, billing context,
     holds, and authorization policy for order entry.
   status: draft
+  classification: supporting-domain
 
 spec:
+  terms:
+    - name: Payment Control
+      definition: The payment and credit validation record for an order
+      aliases: [Payment Record, Credit Control]
+    - name: Credit Hold
+      definition: A block on order processing due to credit issues
+      aliases: [Credit Block, Payment Hold]
+    - name: Credit Limit
+      definition: The maximum credit exposure allowed for a customer
+      aliases: [Credit Line]
+    - name: Credit Exposure
+      definition: The total outstanding credit used by a customer
+      aliases: [Outstanding Balance, AR Balance]
+    - name: Payment Terms
+      definition: The agreed timeframe and conditions for payment (e.g., Net 30)
+      aliases: [Terms, Credit Terms]
+    - name: Override
+      definition: An authorized exception to standard payment or credit rules
+      aliases: [Exception, Credit Override]
+
+  actors:
+    - name: PaymentConfigurer
+      description: User selecting payment terms during order entry
+      capabilities:
+        - select-payment-terms
+        - view-credit-status
+    - name: CreditManager
+      description: User managing credit controls and holds
+      capabilities:
+        - apply-hold
+        - release-hold
+        - apply-override
+        - view-exposure
   aggregates:
     - name: PaymentControl
       root: true

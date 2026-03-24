@@ -1,12 +1,13 @@
 # App: order-entry-domain
 # File: domains/inventory.yaml
-# Version: 0.1.0
-# Turns: 19
+# Version: 0.2.0
+# Turns: 19, T002
 # Author: AI Coding Agent (Claude Opus 4.5)
-# Date: 2026-03-21T20:10:08Z
+# Date: 2026-03-24T22:03:08Z
 # Description: Inventory bounded context DSL definition
 # Log:
 # 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+# T002, 0.2.0, 2026/03/24, 05:03 PM, Claude Opus 4.5
 
 kind: BoundedContext
 apiVersion: app-dsl/v1
@@ -16,8 +17,78 @@ metadata:
     Inventory context providing availability, allocation visibility,
     backorder policy, and fulfillment constraints for order entry.
   status: draft
+  classification: supporting-domain
 
 spec:
+  terms:
+    - name: Inventory Position
+      definition: The quantity state of a product at a specific fulfillment location
+      aliases: [Stock Level, Inventory Level]
+    - name: Allocation
+      definition: Inventory reserved for a specific order line
+      aliases: [Reservation, Hold]
+    - name: Available-to-Promise
+      definition: Quantity available for new orders after accounting for allocations
+      aliases: [ATP, Available Quantity]
+    - name: Backorder
+      definition: An order for quantity that exceeds current availability
+      aliases: [Back-order, BO]
+    - name: Fulfillment Location
+      definition: A warehouse, distribution center, or store from which orders are shipped
+      aliases: [Warehouse, DC, Location]
+    - name: On-Hand
+      definition: Physical quantity present at a location
+      aliases: [QOH, Quantity on Hand]
+
+  actors:
+    - name: AvailabilityChecker
+      description: System or user checking product availability
+      capabilities:
+        - check-availability
+        - view-location-breakdown
+    - name: AllocationManager
+      description: System managing inventory reservations
+      capabilities:
+        - allocate-inventory
+        - release-allocation
+        - confirm-allocation
+
+  stateMachines:
+    - name: AllocationStatusMachine
+      entity: AllocationRecord
+      field: status
+      initialState: pending
+      states:
+        - pending
+        - confirmed
+        - released
+        - expired
+        - cancelled
+      transitions:
+        - from: pending
+          to: confirmed
+          event: AllocationConfirmed
+          description: Allocation is confirmed for fulfillment
+        - from: pending
+          to: released
+          event: AllocationReleased
+          description: Allocation is released back to available inventory
+        - from: pending
+          to: expired
+          trigger: expiration-timer
+          description: Allocation expires after timeout period
+        - from: pending
+          to: cancelled
+          event: OrderCancelled
+          description: Allocation cancelled when order is cancelled
+        - from: confirmed
+          to: released
+          event: AllocationReleased
+          description: Confirmed allocation is released (e.g., order modification)
+        - from: confirmed
+          to: cancelled
+          event: OrderCancelled
+          description: Confirmed allocation cancelled when order is cancelled
   aggregates:
     - name: InventoryPosition
       root: true

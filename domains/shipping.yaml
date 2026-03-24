@@ -1,12 +1,13 @@
 # App: order-entry-domain
 # File: domains/shipping.yaml
-# Version: 0.1.0
-# Turns: 19
+# Version: 0.2.0
+# Turns: 19, T002
 # Author: AI Coding Agent (Claude Opus 4.5)
-# Date: 2026-03-21T20:10:08Z
+# Date: 2026-03-24T22:03:08Z
 # Description: Shipping bounded context DSL definition
 # Log:
 # 19, 0.1.0, 2026/03/21, 03:10 PM, Claude Opus 4.5
+# T002, 0.2.0, 2026/03/24, 05:03 PM, Claude Opus 4.5
 
 kind: BoundedContext
 apiVersion: app-dsl/v1
@@ -16,8 +17,43 @@ metadata:
     Shipping context providing address validation, carrier/service selection,
     freight terms, shipment readiness, and delivery commitments for order entry.
   status: draft
+  classification: supporting-domain
 
 spec:
+  terms:
+    - name: Shipment Plan
+      definition: The shipping configuration for an order including destination, carrier, and service level
+      aliases: [Shipping Plan, Delivery Plan]
+    - name: Service Level
+      definition: The speed and service type for delivery (e.g., ground, express, overnight)
+      aliases: [Shipping Method, Delivery Speed]
+    - name: Freight Terms
+      definition: The commercial terms defining who pays for shipping
+      aliases: [Shipping Terms, Incoterms]
+    - name: Carrier
+      definition: The transportation company responsible for delivery
+      aliases: [Shipper, Transport Provider]
+    - name: Delivery Commitment
+      definition: A promise for when the order will be delivered
+      aliases: [Promised Date, Delivery Promise]
+    - name: Address Validation
+      definition: The process of verifying and standardizing shipping addresses
+      aliases: [Address Verification]
+
+  actors:
+    - name: ShippingConfigurer
+      description: User configuring shipping options during order entry
+      capabilities:
+        - select-ship-to-address
+        - select-service-level
+        - set-delivery-dates
+        - add-special-handling
+    - name: ShippingValidator
+      description: System validating shipping feasibility
+      capabilities:
+        - validate-address
+        - check-service-availability
+        - calculate-delivery-date
   aggregates:
     - name: ShipmentPlan
       root: true

@@ -1,0 +1,8 @@
+{
+  "turnId": "T002",
+  "startedAt": "2026-03-24T22:03:08Z",
+  "finishedAt": "2026-03-24T22:11:39Z",
+  "skillsExecuted": ["session-start", "turn-init", "turn-end"],
+  "agentsExecuted": ["claude"],
+  "notes": "Extended DSL with terms, classification, actors, workflows, and state machines across all 6 bounded contexts"
+}
