@@ -1,0 +1,38 @@
+{
+  "turnId": "T003",
+  "createdAt": "2026-03-24T00:02:00Z",
+  "artifacts": [
+    {
+      "path": "./ai/agentic-pipeline/turns/turn-T003/turn_context.md",
+      "type": "turn_context"
+    },
+    {
+      "path": "./ai/agentic-pipeline/turns/turn-T003/execution_trace.json",
+      "type": "execution_trace"
+    },
+    {
+      "path": "./ai/agentic-pipeline/turns/turn-T003/pull_request.md",
+      "type": "pull_request"
+    },
+    {
+      "path": "./ai/agentic-pipeline/turns/turn-T003/adr.md",
+      "type": "adr"
+    },
+    {
+      "path": "./ai/agentic-pipeline/turns/turn-T003/manifest.json",
+      "type": "manifest"
+    }
+  ],
+  "sourceFiles": [
+    {
+      "path": "./.gitignore",
+      "action": "added",
+      "sha256": "4255ff572be36df140800a12ce6ec2058860623d33f0e0d0c97e705da34ed29a"
+    }
+  ],
+  "execution": {
+    "tracePath": "./ai/agentic-pipeline/turns/turn-T003/execution_trace.json",
+    "skillsExecuted": ["session-start", "turn-init", "turn-end"],
+    "agentsExecuted": ["claude"]
+  }
+}
